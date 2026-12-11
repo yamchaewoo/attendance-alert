@@ -50,6 +50,11 @@ button { font: inherit; cursor: pointer; }
 .k-card .own input { font: inherit; font-size: 24px; padding: 12px 16px; border: 2px solid var(--line); border-radius: 14px; width: 300px; }
 .k-card .own input:focus { outline: none; border-color: var(--blue); }
 .k-card .own .pick { min-width: 100px; }
+.k-card .pick.yes, .k-card .pick.no { min-width: 180px; font-size: 30px; padding: 20px; }
+.k-card .pick.yes { color: #fff; border-color: transparent; background: var(--blue); }
+.k-card .pick.yes.in { background: var(--green); }
+.k-card .pick.yes.out { background: var(--amber); }
+.k-card .pick.no { color: var(--muted); }
 .k-card .cancel { border: none; background: none; color: var(--muted); font-size: 20px; margin-top: 6px; }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -87,7 +92,10 @@ table.list td.actions button { padding: 4px 10px; font-size: 13px; }
 .error { color: var(--red); }
 .form label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 14px; color: #4a5168; }
 .form label.check { flex-direction: row; align-items: center; gap: 8px; }
-.form input:not([type=checkbox]), .form textarea, .form select { width: 100%; max-width: 520px; }
+.form input:not([type=checkbox]):not([type=radio]), .form textarea, .form select { width: 100%; max-width: 520px; }
+.modes { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.modes label b { color: var(--ink); font-weight: 600; }
+.modes label small { color: var(--muted); font-size: 12px; }
 .providers { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .form label.prov { flex-direction: column; gap: 2px; width: 200px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; }
 .form label.prov input { display: none; }

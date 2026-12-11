@@ -78,6 +78,15 @@ async function submit(studentId, action, reason) {
       card.querySelectorAll('.pick').forEach(b => b.onclick = () => submit(Number(b.dataset.id)));
       return;
     }
+    if (d.confirm) {  // 'OOO 학생 입실하시겠습니까?'
+      const a = d.confirm;
+      show(`<div class="big">${ICON[a]}</div><div class="name">${esc(d.name)} 학생</div>
+            <div class="msg">${a}하시겠습니까?</div>
+            <div class="picks"><button class="pick yes ${CLS[a]}" id="yes">${a}</button>
+            <button class="pick no" onclick="closeOverlay()">취소</button></div>`, 'choose', 10000);
+      document.getElementById('yes').onclick = () => submit(d.student_id, a);
+      return;
+    }
     if (d.choose_action) {  // 학원 안에 있는 학생: 외출 / 퇴실
       if (d.need_reason || (d.choose_action.length === 1 && d.choose_action[0] === '외출'))
         return askReason(d);
@@ -117,7 +126,12 @@ document.getElementById('pad').addEventListener('click', e => {
   const k = e.target.closest('button')?.dataset.k; if (k) press(k);
 });
 document.addEventListener('keydown', e => {
-  if (!overlay.classList.contains('hidden')) { if (e.key === 'Escape') closeOverlay(); return; }
+  if (!overlay.classList.contains('hidden')) {
+    if (e.key === 'Escape') closeOverlay();
+    // 확인 창: 키보드 Enter = [입실], 다른 숫자패드 키는 무시
+    else if (e.key === 'Enter' && document.getElementById('yes')) { e.preventDefault(); document.getElementById('yes').click(); }
+    return;
+  }
   if (/^[0-9]$/.test(e.key)) press(e.key);
   else if (e.key === 'Backspace') press('clear');
   else if (e.key === 'Enter') press('ok');

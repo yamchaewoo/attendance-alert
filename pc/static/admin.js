@@ -109,7 +109,17 @@ $('#import-form').onsubmit = async e => {
 };
 
 // ---- 설정 ----
-const CHECKS = ['checkout_enabled', 'outing_enabled', 'aligo_testmode'];
+const CHECKS = ['confirm_enabled', 'aligo_testmode'];
+// '다시 누르면' 고르기 ↔ 저장값 두 개 (외출 켜짐, 퇴실 켜짐)
+const MODES = {both: ['1', '1'], out: ['0', '1'], outing: ['1', '0'], none: ['0', '0']};
+function setMode(outing, checkout) {
+  const m = Object.keys(MODES).find(k => MODES[k][0] === outing && MODES[k][1] === checkout) || 'both';
+  document.querySelectorAll('[name=inside_mode]').forEach(r => r.checked = r.value === m);
+  showReasons();
+}
+function getMode() { return document.querySelector('[name=inside_mode]:checked')?.value || 'both'; }
+function showReasons() { $('#reasons-box').classList.toggle('hidden', !['both', 'outing'].includes(getMode())); }
+document.querySelectorAll('[name=inside_mode]').forEach(r => r.onchange = showReasons);
 let savedProvider = 'test';
 async function loadSettings() {
   const d = await api('/api/admin/settings');
@@ -121,6 +131,7 @@ async function loadSettings() {
     else if (k !== 'admin_pin') el.value = v;
   }
   savedProvider = d.settings.sms_provider;
+  setMode(d.settings.outing_enabled, d.settings.checkout_enabled);
   showProvider();
 }
 function provider() { return $('#set-form').querySelector('[name=sms_provider]:checked')?.value || 'test'; }
@@ -136,6 +147,8 @@ $('#set-form').onsubmit = async e => {
   const f = e.target;
   const body = Object.fromEntries(new FormData(f));
   for (const k of CHECKS) body[k] = f.elements[k].checked ? '1' : '0';
+  [body.outing_enabled, body.checkout_enabled] = MODES[getMode()];
+  delete body.inside_mode;
   const d = await postJSON('/api/admin/settings', body);
   if (d.ok) savedProvider = body.sms_provider;
   $('#set-msg').textContent = d.ok ? '저장했어요 ✓' : d.message;

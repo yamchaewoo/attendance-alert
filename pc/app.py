@@ -123,15 +123,18 @@ def _reasons(s):
 
 
 def _check(student, action=None, reason=""):
-    """오늘 마지막 기록을 보고 다음에 할 일을 정한다.
+    """오늘 마지막 기록을 보고 할 수 있는 일을 정한다.
        없음/퇴실 → 입실,  외출 → 외출복귀,
-       입실/외출복귀 → 외출·퇴실 중 고르기 (켜 둔 것만. 퇴실만 켜져 있으면 바로 퇴실)"""
+       입실/외출복귀(학원 안) → 켜 둔 것 중에서: 외출·퇴실 둘 다면 고르기, 하나면 그것.
+       action 없이 오면 기록하지 않고 확인 창(confirm)이나 고르기(choose_action)를 돌려준다.
+       (확인 창을 끈 설정이면 하나뿐인 일은 바로 기록)"""
     s = db.get_settings()
     name = student["name"]
     last = db.last_attendance_today(student["id"])
     nowdt = datetime.now()
     since = nowdt - datetime.strptime(last["at"], "%Y-%m-%d %H:%M:%S") if last else None
     dup = timedelta(minutes=int(s.get("dup_minutes") or 0))
+    base = dict(ok=True, student_id=student["id"], name=name)
 
     def already():
         return dict(ok=True, duplicate=True, name=name, kind=last["kind"],
@@ -140,33 +143,35 @@ def _check(student, action=None, reason=""):
     if not last or last["kind"] == "퇴실":
         if last and since < dup:
             return already()
-        kind = "입실"
+        allowed = ["입실"]
     elif last["kind"] == "외출":
         if since < RETURN_GUARD:
             return already()
-        kind = "외출복귀"
+        allowed = ["외출복귀"]
     else:  # 입실 또는 외출복귀 → 지금 학원 안에 있음
         if since < dup:
             return already()
-        options = []
+        allowed = []
         if s.get("outing_enabled") == "1":
-            options.append("외출")
+            allowed.append("외출")
         if s.get("checkout_enabled") == "1":
-            options.append("퇴실")
-        if not options:
+            allowed.append("퇴실")
+        if not allowed:
             return already()
-        if action is None:
-            if options == ["퇴실"]:
-                action = "퇴실"
-            else:
-                return dict(ok=True, choose_action=options, reasons=_reasons(s),
-                            student_id=student["id"], name=name)
-        if action not in options:
-            return dict(ok=False, message="다시 시도해 주세요.")
-        if action == "외출" and not reason:
-            return dict(ok=True, choose_action=["외출"], reasons=_reasons(s),
-                        student_id=student["id"], name=name, need_reason=True)
-        kind = action
+
+    if action is None:
+        if len(allowed) > 1:
+            return dict(base, choose_action=allowed, reasons=_reasons(s))
+        if allowed == ["외출"]:  # 사유 고르는 화면이 곧 확인
+            return dict(base, choose_action=allowed, reasons=_reasons(s), need_reason=True)
+        if s.get("confirm_enabled") == "1":
+            return dict(base, confirm=allowed[0])
+        action = allowed[0]
+    if action not in allowed:
+        return dict(ok=False, message="다시 시도해 주세요.")
+    if action == "외출" and not reason:
+        return dict(base, choose_action=["외출"], reasons=_reasons(s), need_reason=True)
+    kind = action
     if kind != "외출":
         reason = ""
     aid = db.add_attendance(student["id"], kind, reason)

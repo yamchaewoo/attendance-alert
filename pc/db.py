@@ -15,7 +15,9 @@ DEFAULT_SETTINGS = {
     "academy_name": "우리학원",
     "template_in": "[{학원}] {이름} 학생이 {시각}에 입실했습니다.",
     "template_out": "[{학원}] {이름} 학생이 {시각}에 퇴실했습니다.",
-    "checkout_enabled": "0",   # 1이면 입실 뒤 다시 누르면 퇴실
+    # 학원 안에 있는 학생이 다시 누르면: 외출·퇴실 둘 다 켜면 고르기, 퇴실만 켜면 바로 퇴실
+    "checkout_enabled": "1",
+    "confirm_enabled": "1",    # 1이면 'OOO 학생 입실하시겠습니까?' 확인 창
     "dup_minutes": "10",       # 입실·복귀 뒤 이 시간 안에 다시 누르면 무시
     # 외출
     "outing_enabled": "1",     # 1이면 입실 뒤 다시 누를 때 '외출'을 고를 수 있음
