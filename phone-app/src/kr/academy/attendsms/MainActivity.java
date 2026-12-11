@@ -1,0 +1,294 @@
+package kr.academy.attendsms;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+
+/** 설정 화면: 서버 주소·연결 코드 넣고 시작/중지, 상태와 최근 기록 보기. */
+public class MainActivity extends Activity {
+    static final String PREFS = "cfg";
+    static final int BLUE = 0xFF4F6BED, GREEN = 0xFF1F9D63, GRAY = 0xFF7A8195, RED = 0xFFD9473F;
+
+    private EditText urlEdit, tokenEdit;
+    private Button toggleBtn;
+    private TextView stateText, logText;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable refresher = new Runnable() {
+        @Override public void run() { refresh(); ui.postDelayed(this, 1000); }
+    };
+
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(20), dp(24), dp(20), dp(20));
+        root.setBackgroundColor(0xFFF4F6FB);
+
+        TextView title = new TextView(this);
+        title.setText("출결 문자");
+        title.setTextSize(26);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(BLUE);
+        root.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("PC 출결 프로그램 > 관리 > 문자·설정 > 업무폰 에 나오는 값을 넣으세요.");
+        sub.setTextColor(GRAY);
+        sub.setPadding(0, dp(4), 0, dp(16));
+        root.addView(sub);
+
+        urlEdit = field(root, "서버 주소", "http://192.168.0.10:5055", p.getString("url", ""), InputType.TYPE_TEXT_VARIATION_URI);
+        tokenEdit = field(root, "연결 코드", "8자리", p.getString("token", ""),
+                InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+
+        toggleBtn = new Button(this);
+        toggleBtn.setTextSize(20);
+        toggleBtn.setTextColor(Color.WHITE);
+        toggleBtn.setAllCaps(false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(60));
+        lp.topMargin = dp(12);
+        root.addView(toggleBtn, lp);
+        toggleBtn.setOnClickListener(v -> {
+            if (SmsService.running) stop();
+            else start();
+        });
+
+        stateText = new TextView(this);
+        stateText.setTextSize(17);
+        stateText.setTypeface(Typeface.DEFAULT_BOLD);
+        stateText.setPadding(0, dp(16), 0, dp(4));
+        root.addView(stateText);
+
+        Button battery = new Button(this);
+        battery.setText("배터리 최적화 끄기 (꺼져도 계속 돌게)");
+        battery.setAllCaps(false);
+        battery.setOnClickListener(v -> askBattery(true));
+        root.addView(battery);
+
+        TextView logTitle = new TextView(this);
+        logTitle.setText("최근 기록");
+        logTitle.setTextColor(GRAY);
+        logTitle.setPadding(0, dp(14), 0, dp(4));
+        root.addView(logTitle);
+
+        ScrollView sv = new ScrollView(this);
+        logText = new TextView(this);
+        logText.setTextSize(13);
+        logText.setTypeface(Typeface.MONOSPACE);
+        logText.setPadding(dp(12), dp(10), dp(12), dp(10));
+        logText.setBackground(round(Color.WHITE));
+        sv.addView(logText);
+        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        setContentView(root);
+        refresh();
+        handleSetupLink(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleSetupLink(intent);
+    }
+
+    /** QR 연결 화면의 버튼(attendsms://setup?url=..&token=..)으로 들어오면 값을 채우고 바로 시작. */
+    private void handleSetupLink(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return;
+        Uri u = intent.getData();
+        if (u == null || !"attendsms".equals(u.getScheme())) return;
+        String url = u.getQueryParameter("url");
+        String token = u.getQueryParameter("token");
+        intent.setAction(Intent.ACTION_MAIN);  // 화면을 돌려도 다시 처리하지 않게
+        if (url == null || token == null) return;
+        if (SmsService.running) stop();
+        urlEdit.setText(url);
+        tokenEdit.setText(token);
+        toast("PC에서 값을 받아 왔어요.");
+        start();
+    }
+
+    private EditText field(LinearLayout root, String label, String hint, String value, int type) {
+        TextView l = new TextView(this);
+        l.setText(label);
+        l.setTextColor(0xFF4A5168);
+        l.setPadding(0, dp(6), 0, dp(4));
+        root.addView(l);
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setText(value);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | type);
+        e.setTextSize(18);
+        e.setPadding(dp(12), dp(10), dp(12), dp(10));
+        e.setBackground(round(Color.WHITE));
+        root.addView(e, new LinearLayout.LayoutParams(-1, -2));
+        return e;
+    }
+
+    private GradientDrawable round(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(10));
+        g.setStroke(dp(1), 0xFFE2E6EF);
+        return g;
+    }
+
+    @Override protected void onResume() { super.onResume(); ui.post(refresher); }
+    @Override protected void onPause() { super.onPause(); ui.removeCallbacks(refresher); }
+
+    private void refresh() {
+        boolean on = SmsService.running;
+        toggleBtn.setText(on ? "중지" : "시작");
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(on ? GRAY : BLUE);
+        g.setCornerRadius(dp(12));
+        toggleBtn.setBackground(g);
+        urlEdit.setEnabled(!on);
+        tokenEdit.setEnabled(!on);
+        String s = SmsService.state;
+        stateText.setText((on ? "● " : "○ ") + s);
+        stateText.setTextColor(!on ? GRAY : s.startsWith("PC 연결됨") ? GREEN : s.equals("연결 중…") ? GRAY : RED);
+        logText.setText(SmsService.logText());
+    }
+
+    // ---------- 시작 / 중지 ----------
+
+    private void start() {
+        String url = urlEdit.getText().toString().trim();
+        String token = tokenEdit.getText().toString().trim().toUpperCase();
+        if (!url.startsWith("http")) url = "http://" + url;
+        if (url.replace("http://", "").indexOf(':') < 0) url = url.replaceAll("/+$", "") + ":5055";
+        urlEdit.setText(url);
+        tokenEdit.setText(token);
+        if (token.isEmpty()) { toast("연결 코드를 넣어 주세요."); return; }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("url", url).putString("token", token).apply();
+
+        ArrayList<String> need = new ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.SEND_SMS);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!need.isEmpty()) {
+            requestPermissions(need.toArray(new String[0]), 1);
+            return;  // 허락 받은 뒤 다시 start()
+        }
+        testThenStart(url, token);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        if (checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+            start();
+        } else {
+            new AlertDialog.Builder(this)
+                    .setTitle("문자 보내기 권한이 필요해요")
+                    .setMessage("설정 > 애플리케이션 > 출결 문자 > 권한 에서 'SMS'를 허용해 주세요.\n\n"
+                            + "허용 칸이 회색이면, 앱 정보 화면 오른쪽 위 ⋮ > '제한된 설정 허용'을 먼저 눌러 주세요.")
+                    .setPositiveButton("설정 열기", (d, w) -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()))))
+                    .setNegativeButton("닫기", null)
+                    .show();
+        }
+    }
+
+    private void testThenStart(String url, String token) {
+        toggleBtn.setEnabled(false);
+        stateText.setText("PC 연결 확인 중…");
+        new Thread(() -> {
+            String err = null;
+            String academy = "";
+            String useUrl = url;
+            try {
+                JSONObject r = SmsService.post(url + "/api/phone/ping", token,
+                        new JSONObject().put("info", Build.MANUFACTURER + " " + Build.MODEL));
+                academy = r.optString("academy");
+            } catch (SmsService.AuthException e) {
+                err = "연결 코드가 맞지 않아요.";
+            } catch (Exception e) {
+                // 주소가 틀렸거나 바뀌었을 수 있으니 와이파이에서 PC를 찾아본다
+                ui.post(() -> stateText.setText("PC를 찾는 중…"));
+                String found = Finder.find(this, token);
+                if (found != null) {
+                    useUrl = found;
+                    SmsService.addLog("와이파이에서 PC를 찾음: " + found);
+                } else {
+                    err = "PC를 찾을 수 없어요.\n\n· 폰과 PC가 같은 와이파이인지\n· PC에서 출결 프로그램이 켜져 있는지\n· 연결 코드가 맞는지 확인해 주세요.\n\n(" + e.getMessage() + ")";
+                }
+            }
+            final String fErr = err, fAcademy = academy, fUrl = useUrl;
+            ui.post(() -> {
+                toggleBtn.setEnabled(true);
+                if (!fUrl.equals(url)) {
+                    urlEdit.setText(fUrl);
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("url", fUrl).apply();
+                }
+                if (fErr != null) {
+                    new AlertDialog.Builder(this).setTitle("연결 실패").setMessage(fErr).setPositiveButton("확인", null).show();
+                    refresh();
+                    return;
+                }
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("on", true).apply();
+                startForegroundService(new Intent(this, SmsService.class));
+                SmsService.addLog("PC 연결 성공: " + fAcademy);
+                askBattery(false);
+                refresh();
+            });
+        }).start();
+    }
+
+    private void stop() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("on", false).apply();
+        stopService(new Intent(this, SmsService.class));
+        SmsService.running = false;
+        refresh();
+    }
+
+    private void askBattery(boolean always) {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (pm.isIgnoringBatteryOptimizations(getPackageName())) {
+            if (always) toast("이미 배터리 최적화가 꺼져 있어요.");
+            return;
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        }
+    }
+
+    private void toast(String s) {
+        android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show();
+    }
+}

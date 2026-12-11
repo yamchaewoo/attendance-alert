@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>출결 - {{ academy }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="kiosk">
+<header class="k-head">
+  <div class="k-academy">{{ academy }}</div>
+  <div class="k-clock" id="clock"></div>
+</header>
+
+<main class="k-main">
+  <p class="k-guide">고유번호(휴대폰 뒷번호 4자리)를 눌러 주세요</p>
+  <div class="k-display" id="display"><span class="placeholder">● ● ● ●</span></div>
+  <div class="k-pad" id="pad">
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button data-k="clear" class="sub">지우기</button><button data-k="0">0</button><button data-k="ok" class="ok">확인</button>
+  </div>
+</main>
+
+<div class="k-overlay hidden" id="overlay"><div class="k-card" id="card"></div></div>
+<a class="k-admin" href="/admin">관리</a>
+
+<script>
+const display = document.getElementById('display');
+const overlay = document.getElementById('overlay');
+const card = document.getElementById('card');
+let code = '';
+let busy = false;
+let hideTimer = null;
+
+function render() {
+  display.innerHTML = code ? code.split('').map(c => `<span>${c}</span>`).join('')
+                           : '<span class="placeholder">● ● ● ●</span>';
+}
+function press(k) {
+  if (busy) return;
+  if (k === 'clear') code = code.slice(0, -1);
+  else if (k === 'ok') return submit();
+  else if (code.length < 8) code += k;
+  render();
+}
+function show(html, cls, ms) {
+  card.className = 'k-card ' + (cls || '');
+  card.innerHTML = html;
+  overlay.classList.remove('hidden');
+  clearTimeout(hideTimer);
+  if (ms) hideTimer = setTimeout(closeOverlay, ms);
+}
+function closeOverlay() {
+  overlay.classList.add('hidden');
+  busy = false; code = ''; render();
+}
+async function submit(studentId) {
+  if (!code) return;
+  busy = true;
+  try {
+    const r = await fetch('/api/checkin', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code, student_id: studentId ?? null})
+    });
+    const d = await r.json();
+    if (!d.ok) return show(`<div class="big">⚠️</div><div class="msg">${d.message}</div>`, 'err', 2500);
+    if (d.choose) {
+      const btns = d.choose.map(s =>
+        `<button class="pick" data-id="${s.id}">${s.name}<small>${s.school || ''}</small></button>`).join('');
+      show(`<div class="msg">본인 이름을 눌러 주세요</div><div class="picks">${btns}</div>
+            <button class="cancel" onclick="closeOverlay()">취소</button>`, 'choose', 15000);
+      card.querySelectorAll('.pick').forEach(b => b.onclick = () => submit(Number(b.dataset.id)));
+      return;
+    }
+    if (d.duplicate) return show(`<div class="big">👌</div><div class="msg">${d.message}</div>`, 'dup', 2500);
+    show(`<div class="big">${d.kind === '퇴실' ? '👋' : '✅'}</div>
+          <div class="name">${d.name}</div>
+          <div class="msg">${d.time} ${d.kind} 완료!</div>`, d.kind === '퇴실' ? 'out' : 'in', 2500);
+  } catch (e) {
+    show(`<div class="big">⚠️</div><div class="msg">연결 오류. 선생님께 알려 주세요.</div>`, 'err', 3000);
+  }
+}
+document.getElementById('pad').addEventListener('click', e => {
+  const k = e.target.closest('button')?.dataset.k; if (k) press(k);
+});
+document.addEventListener('keydown', e => {
+  if (!overlay.classList.contains('hidden')) { if (e.key === 'Escape') closeOverlay(); return; }
+  if (/^[0-9]$/.test(e.key)) press(e.key);
+  else if (e.key === 'Backspace') press('clear');
+  else if (e.key === 'Enter') press('ok');
+  else return;
+  e.preventDefault();
+});
+// 숫자 버튼이 포커스를 가져가지 않게 (Enter가 버튼을 또 누르는 것 방지)
+document.getElementById('pad').addEventListener('mousedown', e => e.preventDefault());
+overlay.addEventListener('click', e => { if (e.target === overlay) closeOverlay(); });
+function tick() {
+  const n = new Date();
+  const days = '일월화수목금토';
+  document.getElementById('clock').textContent =
+    `${n.getMonth()+1}월 ${n.getDate()}일 (${days[n.getDay()]}) ` +
+    n.toLocaleTimeString('ko-KR', {hour: '2-digit', minute: '2-digit'});
+}
+tick(); setInterval(tick, 10000);
+render();
+</script>
+</body>
+</html>

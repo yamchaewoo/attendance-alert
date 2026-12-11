@@ -1,0 +1,107 @@
+* { box-sizing: border-box; }
+:root {
+  --blue: #4f6bed; --blue-d: #3a52c4; --ink: #1d2233; --muted: #7a8195;
+  --bg: #f4f6fb; --line: #e2e6ef; --green: #1f9d63; --red: #d9473f; --amber: #d98a1f;
+}
+body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "맑은 고딕", sans-serif; color: var(--ink); background: var(--bg); }
+button { font: inherit; cursor: pointer; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+
+/* ---------- 출결 화면 ---------- */
+.kiosk { height: 100vh; display: flex; flex-direction: column; user-select: none; background: linear-gradient(160deg, #eef1fb, #f9fafc); }
+.k-head { display: flex; justify-content: space-between; align-items: center; padding: 22px 36px; }
+.k-academy { font-size: 28px; font-weight: 800; color: var(--blue); }
+.k-clock { font-size: 22px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.k-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding-bottom: 40px; }
+.k-guide { margin: 0; font-size: 22px; color: var(--muted); }
+.k-display { min-width: 360px; height: 96px; border-radius: 20px; background: #fff; box-shadow: 0 4px 18px rgba(40,60,120,.08);
+  display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 56px; font-weight: 700; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+.k-display .placeholder { color: #cfd4e2; font-size: 30px; letter-spacing: 6px; }
+.k-pad { display: grid; grid-template-columns: repeat(3, 120px); gap: 14px; }
+.k-pad button { height: 96px; border: none; border-radius: 20px; background: #fff; font-size: 40px; font-weight: 600;
+  box-shadow: 0 3px 10px rgba(40,60,120,.08); transition: transform .05s, background .1s; }
+.k-pad button:active { transform: scale(.96); background: #e8ecfb; }
+.k-pad .sub { font-size: 22px; color: var(--muted); }
+.k-pad .ok { background: var(--blue); color: #fff; font-size: 28px; }
+.k-pad .ok:active { background: var(--blue-d); }
+.k-admin { position: fixed; right: 14px; bottom: 10px; color: #b9bfcf; font-size: 13px; text-decoration: none; }
+
+.k-overlay { position: fixed; inset: 0; background: rgba(20,26,45,.45); display: flex; align-items: center; justify-content: center; }
+.k-card { background: #fff; border-radius: 28px; padding: 44px 64px; min-width: 460px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.25);
+  animation: pop .18s ease-out; border-top: 10px solid var(--blue); }
+.k-card.in { border-color: var(--green); }
+.k-card.out { border-color: var(--amber); }
+.k-card.err { border-color: var(--red); }
+.k-card.dup { border-color: var(--muted); }
+.k-card .big { font-size: 72px; }
+.k-card .name { font-size: 48px; font-weight: 800; margin: 6px 0; }
+.k-card .msg { font-size: 26px; color: #444b60; }
+.k-card .picks { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 24px 0 14px; }
+.k-card .pick { min-width: 160px; padding: 18px 22px; border: 2px solid var(--line); border-radius: 18px; background: #fff; font-size: 30px; font-weight: 700; }
+.k-card .pick small { display: block; font-size: 16px; color: var(--muted); font-weight: 400; }
+.k-card .pick:active { background: #e8ecfb; border-color: var(--blue); }
+.k-card .cancel { border: none; background: none; color: var(--muted); font-size: 20px; margin-top: 6px; }
+@keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- 관리 화면 ---------- */
+.admin { font-size: 15px; }
+.a-nav { display: flex; align-items: center; gap: 6px; padding: 10px 20px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.a-nav strong { margin-right: 16px; color: var(--blue); font-size: 18px; }
+.a-nav button { border: none; background: none; padding: 8px 14px; border-radius: 8px; color: var(--muted); }
+.a-nav button.on { background: #e8ecfb; color: var(--blue); font-weight: 700; }
+.a-nav a { color: var(--muted); text-decoration: none; margin-left: 12px; }
+.grow { flex: 1; }
+.tab { padding: 20px; max-width: 1100px; margin: 0 auto; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 18px; }
+.panel h3 { margin: 4px 0 12px; font-size: 16px; }
+.panel h3:not(:first-child) { margin-top: 22px; }
+input, select, textarea { font: inherit; padding: 7px 10px; border: 1px solid #cfd5e3; border-radius: 8px; background: #fff; }
+.admin button { padding: 7px 14px; border: 1px solid #cfd5e3; border-radius: 8px; background: #fff; }
+.admin button[type=submit], .admin button.primary, #stu-add { background: var(--blue); color: #fff; border-color: var(--blue); }
+table.list { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+table.list th { text-align: left; background: #f8f9fd; color: var(--muted); font-weight: 600; font-size: 13px; }
+table.list th, table.list td { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+table.list tr.inactive td { color: #b4b9c7; }
+table.list td.actions { text-align: right; white-space: nowrap; }
+table.list td.actions button { padding: 4px 10px; font-size: 13px; }
+.empty { text-align: center; color: var(--muted); padding: 30px !important; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; background: #eef0f5; color: var(--muted); }
+.tag.in, .tag.ok { background: #e3f5ec; color: var(--green); }
+.tag.out { background: #fbf0df; color: var(--amber); }
+.tag.fail { background: #fde8e6; color: var(--red); }
+.tag.warn, .warn { color: var(--amber); }
+.tag.warn { background: #fbf0df; }
+.good { color: var(--green); font-weight: 600; }
+.error { color: var(--red); }
+.form label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 14px; color: #4a5168; }
+.form label.check { flex-direction: row; align-items: center; gap: 8px; }
+.form input:not([type=checkbox]), .form textarea, .form select { width: 100%; max-width: 520px; }
+.providers { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.form label.prov { flex-direction: column; gap: 2px; width: 200px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; }
+.form label.prov input { display: none; }
+.form label.prov b { color: var(--ink); font-size: 15px; }
+.form label.prov small { color: var(--muted); font-size: 12px; }
+.form label.prov.on { border-color: var(--blue); background: #f2f4fe; }
+.prov-fields { border-left: 3px solid #e8ecfb; padding-left: 14px; margin-bottom: 8px; }
+.phone-box { background: #f8f9fd; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+.phone-state { font-weight: 700; margin-bottom: 8px; }
+.phone-state.ok { color: var(--green); }
+.phone-state.off { color: var(--muted); }
+.phone-pair { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.phone-pair img { width: 170px; height: 170px; background: #fff; border-radius: 10px; border: 1px solid var(--line); }
+.qr-help { margin: 0 0 8px; font-size: 14px; color: #4a5168; line-height: 1.5; }
+.phone-conn code { user-select: all; }
+.phone-conn div { display: flex; align-items: center; gap: 10px; margin: 4px 0; }
+.phone-conn .muted { width: 70px; font-size: 13px; }
+.phone-conn code { font-size: 18px; font-weight: 700; letter-spacing: 1px; background: #fff; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--line); }
+.admin button.small { padding: 3px 8px; font-size: 12px; }
+dialog { border: none; border-radius: 14px; padding: 22px 26px; width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+dialog::backdrop { background: rgba(20,26,45,.4); }
+
+.login { display: flex; align-items: center; justify-content: center; height: 100vh; }
+.login-box { background: #fff; padding: 34px 38px; border-radius: 16px; width: 320px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 40px rgba(40,60,120,.1); }
+.login-box h1 { margin: 0 0 6px; font-size: 22px; color: var(--blue); }
+.login-box a { color: var(--muted); font-size: 14px; text-decoration: none; text-align: center; }
+.login-box .hint { color: var(--muted); font-size: 12px; margin: 0; text-align: center; }

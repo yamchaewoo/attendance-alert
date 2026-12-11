@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>관리자 로그인</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="admin login">
+<form method="post" class="login-box">
+  <h1>관리자</h1>
+  <input type="password" name="pin" placeholder="관리 비밀번호" autofocus inputmode="numeric">
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <button type="submit">들어가기</button>
+  <a href="/">← 출결 화면으로</a>
+  <p class="hint">처음 비밀번호는 0000 이에요. 설정에서 꼭 바꿔 주세요.</p>
+</form>
+</body>
+</html>

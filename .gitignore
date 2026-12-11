@@ -1,0 +1,8 @@
+data/
+phone-app/build/
+phone-app/keystore/
+phone-app/*.apk
+__pycache__/
+*.pyc
+phone-app/*.idsig
+phone-app/*.zip

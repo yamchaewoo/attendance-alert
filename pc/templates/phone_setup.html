@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업무폰 연결</title>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #f4f6fb; color: #1d2233; padding: 28px 22px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  .ok { color: #1f9d63; } .bad { color: #d9473f; }
+  p { color: #5a6178; line-height: 1.5; }
+  a.btn { display: block; text-align: center; background: #4f6bed; color: #fff; text-decoration: none;
+          font-size: 20px; font-weight: 700; padding: 18px; border-radius: 14px; margin: 22px 0 10px; }
+  .vals { background: #fff; border-radius: 12px; padding: 14px 16px; font-size: 15px; }
+  .vals b { display: inline-block; width: 72px; color: #7a8195; font-weight: 400; }
+  small a { color: #7a8195; }
+</style>
+</head>
+<body>
+{% if ok %}
+  <h1 class="ok">✓ PC와 연결됐어요</h1>
+  <p>이 폰에서 출결 프로그램까지 연결이 돼요. 아래 버튼을 누르면 '출결 문자' 앱에 값이 들어가고 바로 시작해요.</p>
+  <a class="btn" href="{{ intent }}">출결 문자 앱에 넣기</a>
+  <small>버튼이 안 되면 <a href="{{ plain }}">여기</a>를 누르거나, 아래 값을 앱에 직접 넣어 주세요.</small>
+  <div class="vals" style="margin-top:14px">
+    <div><b>서버 주소</b>{{ url }}</div>
+    <div><b>연결 코드</b>{{ token }}</div>
+  </div>
+{% else %}
+  <h1 class="bad">연결 코드가 맞지 않아요</h1>
+  <p>PC 관리 화면 > 문자·설정 > 업무폰 에 나오는 QR을 다시 찍어 주세요. (연결 코드를 새로 만들었다면 예전 QR은 안 돼요)</p>
+{% endif %}
+</body>
+</html>
