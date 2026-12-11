@@ -24,16 +24,22 @@ $('#att-reload').onclick = loadAttendance;
 async function loadAttendance() {
   const d = await api('/api/admin/attendance?date=' + $('#att-date').value);
   const ins = new Set(d.rows.filter(r => r.kind === '입실').map(r => r.student_id));
+  const latest = {};  // 학생별 마지막 기록 (rows는 최근 것부터)
+  for (const r of d.rows) if (!(r.student_id in latest)) latest[r.student_id] = r;
+  const outNow = Object.values(latest).filter(r => r.kind === '외출');
   const fails = d.rows.filter(r => r.sms_status === '실패').length;
-  $('#att-summary').textContent = `입실 ${ins.size}명 · 기록 ${d.rows.length}건` + (fails ? ` · 문자 실패 ${fails}건` : '');
+  $('#att-summary').textContent = `입실 ${ins.size}명` +
+    (outNow.length ? ` · 지금 외출 중 ${outNow.length}명 (${outNow.map(r => r.name).join(', ')})` : '') +
+    ` · 기록 ${d.rows.length}건` + (fails ? ` · 문자 실패 ${fails}건` : '');
+  const TAG = {'입실': 'in', '퇴실': 'out', '외출': 'outing', '외출복귀': 'in'};
   $('#att-body').innerHTML = d.rows.map(r => `
     <tr>
       <td>${esc(r.at.slice(11, 16))}</td>
-      <td><span class="tag ${r.kind === '퇴실' ? 'out' : 'in'}">${esc(r.kind)}</span></td>
-      <td>${esc(r.name)}</td><td>${esc(r.school)}</td><td>${esc(r.parent_phone)}</td>
+      <td><span class="tag ${TAG[r.kind] || ''}">${esc(r.kind)}</span></td>
+      <td>${esc(r.name)}</td><td>${esc(r.school)}</td><td>${esc(r.reason)}</td><td>${esc(r.parent_phone)}</td>
       <td><span class="tag ${r.sms_status === '성공' ? 'ok' : r.sms_status === '실패' ? 'fail' : ''}" title="${esc(r.sms_detail)}">${esc(r.sms_status)}</span>
           <small class="muted">${esc(r.sms_detail)}</small></td>
-    </tr>`).join('') || '<tr><td colspan="6" class="empty">기록이 없어요</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="7" class="empty">기록이 없어요</td></tr>';
 }
 
 // ---- 학생 명단 ----
@@ -103,7 +109,7 @@ $('#import-form').onsubmit = async e => {
 };
 
 // ---- 설정 ----
-const CHECKS = ['checkout_enabled', 'aligo_testmode'];
+const CHECKS = ['checkout_enabled', 'outing_enabled', 'aligo_testmode'];
 let savedProvider = 'test';
 async function loadSettings() {
   const d = await api('/api/admin/settings');

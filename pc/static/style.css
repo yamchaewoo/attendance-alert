@@ -41,6 +41,15 @@ button { font: inherit; cursor: pointer; }
 .k-card .pick { min-width: 160px; padding: 18px 22px; border: 2px solid var(--line); border-radius: 18px; background: #fff; font-size: 30px; font-weight: 700; }
 .k-card .pick small { display: block; font-size: 16px; color: var(--muted); font-weight: 400; }
 .k-card .pick:active { background: #e8ecfb; border-color: var(--blue); }
+.k-card.outing { border-color: #8a63d2; }
+.k-card .sub { font-size: 20px; color: var(--muted); margin-top: 6px; }
+.k-card .pick.act { min-width: 200px; padding: 22px; font-size: 32px; }
+.k-card .pick.act span { display: block; font-size: 44px; }
+.k-card .pick.reason { min-width: 140px; font-size: 26px; padding: 16px 20px; }
+.k-card .own { display: flex; gap: 10px; justify-content: center; margin: 4px 0 10px; }
+.k-card .own input { font: inherit; font-size: 24px; padding: 12px 16px; border: 2px solid var(--line); border-radius: 14px; width: 300px; }
+.k-card .own input:focus { outline: none; border-color: var(--blue); }
+.k-card .own .pick { min-width: 100px; }
 .k-card .cancel { border: none; background: none; color: var(--muted); font-size: 20px; margin-top: 6px; }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -70,6 +79,7 @@ table.list td.actions button { padding: 4px 10px; font-size: 13px; }
 .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; background: #eef0f5; color: var(--muted); }
 .tag.in, .tag.ok { background: #e3f5ec; color: var(--green); }
 .tag.out { background: #fbf0df; color: var(--amber); }
+.tag.outing { background: #efe8fb; color: #7a4fc9; }
 .tag.fail { background: #fde8e6; color: var(--red); }
 .tag.warn, .warn { color: var(--amber); }
 .tag.warn { background: #fbf0df; }

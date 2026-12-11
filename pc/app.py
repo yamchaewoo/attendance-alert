@@ -108,31 +108,75 @@ def api_checkin():
         return jsonify(ok=True, choose=[
             {"id": m["id"], "name": m["name"], "school": m["school"]} for m in matches
         ])
-    return jsonify(_check(matches[0]))
+    action = data.get("action")
+    reason = str(data.get("reason") or "").strip()[:30]
+    return jsonify(_check(matches[0], action, reason))
 
 
-def _check(student):
+RETURN_GUARD = timedelta(minutes=1)  # 외출 누르고 1분 안에 또 누르면 실수로 보고 무시
+TEMPLATES = {"입실": "template_in", "퇴실": "template_out",
+             "외출": "template_outing", "외출복귀": "template_return"}
+
+
+def _reasons(s):
+    return [r.strip() for r in s.get("outing_reasons", "").splitlines() if r.strip()]
+
+
+def _check(student, action=None, reason=""):
+    """오늘 마지막 기록을 보고 다음에 할 일을 정한다.
+       없음/퇴실 → 입실,  외출 → 외출복귀,
+       입실/외출복귀 → 외출·퇴실 중 고르기 (켜 둔 것만. 퇴실만 켜져 있으면 바로 퇴실)"""
     s = db.get_settings()
+    name = student["name"]
     last = db.last_attendance_today(student["id"])
-    dup = int(s.get("dup_minutes") or 0)
     nowdt = datetime.now()
-    if last:
-        last_at = datetime.strptime(last["at"], "%Y-%m-%d %H:%M:%S")
-        if nowdt - last_at < timedelta(minutes=dup):
-            return dict(ok=True, duplicate=True, name=student["name"], kind=last["kind"],
-                        message=f"{student['name']} 학생은 이미 {last['kind']} 처리됐어요.")
-    kind = "입실"
-    if s.get("checkout_enabled") == "1" and last and last["kind"] == "입실":
-        kind = "퇴실"
-    aid = db.add_attendance(student["id"], kind)
-    template = s["template_out"] if kind == "퇴실" else s["template_in"]
-    text = sms.render(template, student, nowdt, s)
+    since = nowdt - datetime.strptime(last["at"], "%Y-%m-%d %H:%M:%S") if last else None
+    dup = timedelta(minutes=int(s.get("dup_minutes") or 0))
+
+    def already():
+        return dict(ok=True, duplicate=True, name=name, kind=last["kind"],
+                    message=f"{name} 학생은 이미 {last['kind']} 처리됐어요.")
+
+    if not last or last["kind"] == "퇴실":
+        if last and since < dup:
+            return already()
+        kind = "입실"
+    elif last["kind"] == "외출":
+        if since < RETURN_GUARD:
+            return already()
+        kind = "외출복귀"
+    else:  # 입실 또는 외출복귀 → 지금 학원 안에 있음
+        if since < dup:
+            return already()
+        options = []
+        if s.get("outing_enabled") == "1":
+            options.append("외출")
+        if s.get("checkout_enabled") == "1":
+            options.append("퇴실")
+        if not options:
+            return already()
+        if action is None:
+            if options == ["퇴실"]:
+                action = "퇴실"
+            else:
+                return dict(ok=True, choose_action=options, reasons=_reasons(s),
+                            student_id=student["id"], name=name)
+        if action not in options:
+            return dict(ok=False, message="다시 시도해 주세요.")
+        if action == "외출" and not reason:
+            return dict(ok=True, choose_action=["외출"], reasons=_reasons(s),
+                        student_id=student["id"], name=name, need_reason=True)
+        kind = action
+    if kind != "외출":
+        reason = ""
+    aid = db.add_attendance(student["id"], kind, reason)
+    text = sms.render(s[TEMPLATES[kind]], student, nowdt, s, reason)
     if s.get("sms_provider") == "phone":
         _send_bg(aid, student["parent_phone"], text, s)  # 대기열에 넣기만 하므로 바로 끝남
     else:
         threading.Thread(target=_send_bg, args=(aid, student["parent_phone"], text, s), daemon=True).start()
-    return dict(ok=True, name=student["name"], kind=kind, time=nowdt.strftime("%H:%M"),
-                message=f"{student['name']} 학생 {kind} 완료!")
+    return dict(ok=True, name=name, kind=kind, reason=reason, time=nowdt.strftime("%H:%M"),
+                message=f"{name} 학생 {kind} 완료!")
 
 
 def _send_bg(aid, to, text, settings):

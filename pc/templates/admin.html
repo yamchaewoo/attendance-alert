@@ -26,7 +26,7 @@
     <span id="att-summary" class="muted"></span>
   </div>
   <table class="list">
-    <thead><tr><th>시각</th><th>구분</th><th>이름</th><th>학교</th><th>받는 번호</th><th>문자</th></tr></thead>
+    <thead><tr><th>시각</th><th>구분</th><th>이름</th><th>학교</th><th>사유</th><th>받는 번호</th><th>문자</th></tr></thead>
     <tbody id="att-body"></tbody>
   </table>
 </section>
@@ -64,12 +64,17 @@
     <label>학원 이름 <input name="academy_name"></label>
     <label>관리 비밀번호 <input name="admin_pin" type="password" placeholder="바꿀 때만 입력"></label>
     <label>같은 학생 다시 누름 무시(분) <input name="dup_minutes" type="number" min="0"></label>
-    <label class="check"><input type="checkbox" name="checkout_enabled"> 입실 뒤 한 번 더 누르면 퇴실로 처리</label>
+    <label class="check"><input type="checkbox" name="checkout_enabled"> 퇴실 쓰기 (입실한 학생이 다시 누르면 '퇴실'을 고를 수 있음)</label>
+    <label class="check"><input type="checkbox" name="outing_enabled"> 외출 쓰기 (입실한 학생이 다시 누르면 '외출'을 고를 수 있음, 외출 중에 누르면 외출복귀)</label>
+    <label>외출 사유 버튼 (한 줄에 하나, 학생은 직접 입력도 가능)
+      <textarea name="outing_reasons" rows="4"></textarea></label>
 
     <h3>문자 내용</h3>
-    <p class="muted">넣을 수 있는 말: {학원} {이름} {학교} {시각} {날짜}</p>
+    <p class="muted">넣을 수 있는 말: {학원} {이름} {학교} {시각} {날짜} {사유}(외출만)</p>
     <label>입실 <textarea name="template_in" rows="2"></textarea></label>
     <label>퇴실 <textarea name="template_out" rows="2"></textarea></label>
+    <label>외출 <textarea name="template_outing" rows="2"></textarea></label>
+    <label>외출복귀 <textarea name="template_return" rows="2"></textarea></label>
 
     <h3>문자 발송 방식</h3>
     <div class="providers">

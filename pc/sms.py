@@ -17,9 +17,10 @@ LOG_PATH = os.path.join(db.DATA_DIR, "문자_시험기록.txt")
 PROVIDERS = {"test": "시험 모드", "aligo": "알리고", "phone": "업무폰"}
 
 
-def render(template, student, when, settings):
+def render(template, student, when, settings, reason=""):
     return (
         template.replace("{학원}", settings.get("academy_name", ""))
+        .replace("{사유}", reason or "-")
         .replace("{이름}", student.get("name", ""))
         .replace("{학교}", student.get("school", ""))
         .replace("{시각}", when.strftime("%H시 %M분"))

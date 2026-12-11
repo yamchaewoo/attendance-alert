@@ -16,7 +16,12 @@ DEFAULT_SETTINGS = {
     "template_in": "[{학원}] {이름} 학생이 {시각}에 입실했습니다.",
     "template_out": "[{학원}] {이름} 학생이 {시각}에 퇴실했습니다.",
     "checkout_enabled": "0",   # 1이면 입실 뒤 다시 누르면 퇴실
-    "dup_minutes": "10",       # 이 시간 안에 다시 누르면 무시
+    "dup_minutes": "10",       # 입실·복귀 뒤 이 시간 안에 다시 누르면 무시
+    # 외출
+    "outing_enabled": "1",     # 1이면 입실 뒤 다시 누를 때 '외출'을 고를 수 있음
+    "outing_reasons": "식사\n병원\n학교 일정\n개인 사정",  # 한 줄에 하나 (직접 입력도 됨)
+    "template_outing": "[{학원}] {이름} 학생이 {시각}에 외출했습니다. (사유: {사유})",
+    "template_return": "[{학원}] {이름} 학생이 {시각}에 외출에서 돌아왔습니다.",
     "sms_provider": "test",    # test(실제 발송 안 함) / aligo / phone
     # 알리고
     "aligo_key": "",
@@ -84,6 +89,10 @@ def init():
             );
             """
         )
+        # 예전 DB에 없던 칸 더하기
+        cols = {r["name"] for r in con.execute("PRAGMA table_info(attendance)").fetchall()}
+        if "reason" not in cols:
+            con.execute("ALTER TABLE attendance ADD COLUMN reason TEXT DEFAULT ''")
         for k, v in DEFAULT_SETTINGS.items():
             con.execute("INSERT OR IGNORE INTO settings(key, value) VALUES(?, ?)", (k, v))
         if not con.execute("SELECT value FROM settings WHERE key='phone_token'").fetchone()["value"]:
@@ -223,16 +232,17 @@ def last_attendance_today(sid):
     today = datetime.now().strftime("%Y-%m-%d")
     with connect() as con:
         r = con.execute(
-            "SELECT * FROM attendance WHERE student_id=? AND at LIKE ? ORDER BY at DESC LIMIT 1",
+            "SELECT * FROM attendance WHERE student_id=? AND at LIKE ? ORDER BY at DESC, id DESC LIMIT 1",
             (sid, today + "%"),
         ).fetchone()
     return dict(r) if r else None
 
 
-def add_attendance(sid, kind):
+def add_attendance(sid, kind, reason=""):
     with _lock, connect() as con:
         cur = con.execute(
-            "INSERT INTO attendance(student_id, kind, at) VALUES(?,?,?)", (sid, kind, now())
+            "INSERT INTO attendance(student_id, kind, at, reason) VALUES(?,?,?,?)",
+            (sid, kind, now(), reason or "")
         )
         return cur.lastrowid
 
@@ -318,7 +328,7 @@ def attendance_on(date_str):
     with connect() as con:
         rows = con.execute(
             "SELECT a.*, s.name, s.school, s.parent_phone FROM attendance a "
-            "JOIN students s ON s.id=a.student_id WHERE a.at LIKE ? ORDER BY a.at DESC",
+            "JOIN students s ON s.id=a.student_id WHERE a.at LIKE ? ORDER BY a.at DESC, a.id DESC",
             (date_str + "%",),
         ).fetchall()
     return [dict(r) for r in rows]

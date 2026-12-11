@@ -56,31 +56,62 @@ function closeOverlay() {
   overlay.classList.add('hidden');
   busy = false; code = ''; render();
 }
-async function submit(studentId) {
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CANCEL = `<button class="cancel" onclick="closeOverlay()">취소</button>`;
+const ICON = {'입실': '✅', '퇴실': '👋', '외출': '🚶', '외출복귀': '🏫'};
+const CLS = {'입실': 'in', '퇴실': 'out', '외출': 'outing', '외출복귀': 'in'};
+
+async function submit(studentId, action, reason) {
   if (!code) return;
   busy = true;
   try {
     const r = await fetch('/api/checkin', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({code, student_id: studentId ?? null})
+      body: JSON.stringify({code, student_id: studentId ?? null, action: action ?? null, reason: reason ?? null})
     });
     const d = await r.json();
-    if (!d.ok) return show(`<div class="big">⚠️</div><div class="msg">${d.message}</div>`, 'err', 2500);
-    if (d.choose) {
+    if (!d.ok) return show(`<div class="big">⚠️</div><div class="msg">${esc(d.message)}</div>`, 'err', 2500);
+    if (d.choose) {  // 같은 고유번호 학생이 여럿
       const btns = d.choose.map(s =>
-        `<button class="pick" data-id="${s.id}">${s.name}<small>${s.school || ''}</small></button>`).join('');
-      show(`<div class="msg">본인 이름을 눌러 주세요</div><div class="picks">${btns}</div>
-            <button class="cancel" onclick="closeOverlay()">취소</button>`, 'choose', 15000);
+        `<button class="pick" data-id="${s.id}">${esc(s.name)}<small>${esc(s.school)}</small></button>`).join('');
+      show(`<div class="msg">본인 이름을 눌러 주세요</div><div class="picks">${btns}</div>${CANCEL}`, 'choose', 15000);
       card.querySelectorAll('.pick').forEach(b => b.onclick = () => submit(Number(b.dataset.id)));
       return;
     }
-    if (d.duplicate) return show(`<div class="big">👌</div><div class="msg">${d.message}</div>`, 'dup', 2500);
-    show(`<div class="big">${d.kind === '퇴실' ? '👋' : '✅'}</div>
-          <div class="name">${d.name}</div>
-          <div class="msg">${d.time} ${d.kind} 완료!</div>`, d.kind === '퇴실' ? 'out' : 'in', 2500);
+    if (d.choose_action) {  // 학원 안에 있는 학생: 외출 / 퇴실
+      if (d.need_reason || (d.choose_action.length === 1 && d.choose_action[0] === '외출'))
+        return askReason(d);
+      const btns = d.choose_action.map(a =>
+        `<button class="pick act" data-a="${a}"><span>${ICON[a]}</span>${a}</button>`).join('');
+      show(`<div class="name">${esc(d.name)}</div><div class="msg">무엇을 할까요?</div>
+            <div class="picks">${btns}</div>${CANCEL}`, 'choose', 15000);
+      card.querySelectorAll('.pick').forEach(b => b.onclick = () =>
+        b.dataset.a === '외출' ? askReason(d) : submit(d.student_id, b.dataset.a));
+      return;
+    }
+    if (d.duplicate) return show(`<div class="big">👌</div><div class="msg">${esc(d.message)}</div>`, 'dup', 2500);
+    show(`<div class="big">${ICON[d.kind] || '✅'}</div>
+          <div class="name">${esc(d.name)}</div>
+          <div class="msg">${d.time} ${d.kind} 완료!</div>
+          ${d.reason ? `<div class="sub">사유: ${esc(d.reason)}</div>` : ''}`, CLS[d.kind] || 'in', 2500);
   } catch (e) {
     show(`<div class="big">⚠️</div><div class="msg">연결 오류. 선생님께 알려 주세요.</div>`, 'err', 3000);
   }
+}
+
+function askReason(d) {
+  const btns = d.reasons.map(r => `<button class="pick reason" data-r="${esc(r)}">${esc(r)}</button>`).join('');
+  show(`<div class="name">${esc(d.name)}</div><div class="msg">외출 사유를 골라 주세요</div>
+        <div class="picks">${btns}</div>
+        <div class="own"><input id="own-reason" maxlength="30" placeholder="직접 입력">
+          <button class="pick reason" id="own-ok">확인</button></div>${CANCEL}`, 'choose', 30000);
+  card.querySelectorAll('.pick.reason[data-r]').forEach(b => b.onclick = () => submit(d.student_id, '외출', b.dataset.r));
+  const inp = document.getElementById('own-reason');
+  const go = () => { const v = inp.value.trim(); if (v) submit(d.student_id, '외출', v); else inp.focus(); };
+  document.getElementById('own-ok').onclick = go;
+  // 한글 조합 중 Enter는 글자 확정용이라 건너뜀 (마지막 글자 잘림 방지)
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } });
+  inp.addEventListener('input', () => { clearTimeout(hideTimer); hideTimer = setTimeout(closeOverlay, 30000); });
 }
 document.getElementById('pad').addEventListener('click', e => {
   const k = e.target.closest('button')?.dataset.k; if (k) press(k);
