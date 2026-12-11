@@ -2,6 +2,16 @@
 
 학생이 고유번호(보통 휴대폰 뒷번호 4자리)를 누르면 입실 문자가 부모님께 가는 프로그램.
 
+## 내려받기 (쓰는 사람용)
+
+| 무엇 | 브랜치 | 내려받기 |
+|---|---|---|
+| 데스크톱 입퇴실 프로그램 (Windows) | [release-pc](../../tree/release-pc) | [출결알림.exe](../../raw/release-pc/%EC%B6%9C%EA%B2%B0%EC%95%8C%EB%A6%BC.exe) |
+| 폰 문자전송 앱 (업무폰) | [release-sms-app](../../tree/release-sms-app) | [출결문자.apk](../../raw/release-sms-app/%EC%B6%9C%EA%B2%B0%EB%AC%B8%EC%9E%90.apk) |
+| 폰 입퇴실 앱 | [release-checkin-app](../../tree/release-checkin-app) | 준비 중 |
+
+새 판 올리기(만드는 사람용): `python release.py pc "바뀐 점"` / `python release.py sms-app` / `python release.py checkin-app`
+
 ```
 attendance-alert/
 ├─ pc/          출결 프로그램 (출결 화면, 관리 화면, 학생 명단, 문자 대기열)
@@ -25,8 +35,9 @@ pip install -r requirements.txt
   - 문자·설정: 학원 이름, 문자 문구, 퇴실 처리 여부, 다시 누름 무시 시간, 발송 방식
 
 **자동 업데이트**: `실행.pyw`를 켤 때마다 깃허브에서 `git pull --ff-only`. 새 판을 받으면 새 파일로 다시 켜짐
-(requirements.txt가 바뀌었으면 패키지도 설치). 기록은 `pc\data\업데이트_기록.txt`, 관리 화면 위에 '판 날짜 커밋'이 보임.
+(requirements.txt가 바뀌었으면 패키지도 설치). 기록은 `%APPDATA%\AttendanceAlert\업데이트_기록.txt`, 관리 화면 위에 '판 날짜 커밋'이 보임.
 끄려면 `--no-update` 또는 환경 변수 `ATTEND_NO_UPDATE=1`.
+exe 판(`pc\make_exe.py`로 구움)은 `release-pc` 브랜치의 version.json을 보고 새 exe를 받아 둠 → 관리 화면 [지금 다시 켜기] 또는 다음에 켤 때 바뀜.
 
 **PC 찾기**: UDP 5057번. 업무폰이 'ATTENDSMS_FIND'를 방송하면 'ATTENDSMS_HERE 5055'로 대답 → PC 주소가 바뀌어도 폰이 다시 찾아 붙음.
 
@@ -41,7 +52,7 @@ pip install -r requirements.txt
 
 ### 문자 발송 (관리 > 문자·설정 에서 고름)
 
-- `시험 모드`(기본): 실제로 보내지 않고 `pc\data\문자_시험기록.txt`에 남김
+- `시험 모드`(기본): 실제로 보내지 않고 `%APPDATA%\AttendanceAlert\문자_시험기록.txt`에 남김
 - `알리고`: 알리고 가입 → 발신번호 등록 → API Key 발급 → **발송 서버 IP 등록** → 설정에 Key·아이디·발신번호 입력.
   (아직 실제 계정으로 시험 안 해 봄)
 - `업무폰`: 업무폰에 '출결 문자' 앱을 깔고, 설정 화면에 나오는 서버 주소·연결 코드를 넣고 [시작].
@@ -53,17 +64,17 @@ pip install -r requirements.txt
 | 파일 | 하는 일 |
 |---|---|
 | app.py | 웹 서버, 출결·관리 API, 업무폰 API |
-| db.py | SQLite 저장 (`pc\data\attendance.db`) |
+| db.py | SQLite 저장 (`%APPDATA%\AttendanceAlert\attendance.db`) |
 | excel_io.py | 엑셀 읽기·양식 |
 | sms.py | 문자 보내기 (시험 / 알리고 / 업무폰 대기열) |
 | 실행.pyw | 서버 켜고 창 띄우기 |
 
-`data/`(학생 정보, 비밀값)는 깃에 올리지 않는다.
+데이터(학생 정보, 비밀값)는 `%APPDATA%\AttendanceAlert`에 있어 깃에 올라가지 않는다.
 
 ---
 
 ## phone-app/ — 업무폰 앱 '출결 문자'
 
-`phone-app\build.ps1` 실행 → `phone-app\출결문자.apk`
+`phone-app\build.ps1` 실행 → `phone-app\출결문자.apk` + `phone-app\release\`(PC 프로그램이 폰에 나눠 줄 새 판)
 (필요: JDK 17, Android SDK platform 34 + build-tools 34.0.0. Gradle 안 씀)
 서명 열쇠 `phone-app\keystore\`는 깃에 안 올라가니 따로 보관. 바뀌면 폰에서 앱을 지우고 다시 깔아야 함.

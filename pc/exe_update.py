@@ -20,7 +20,7 @@ from ctypes import wintypes as _wt
 import version as appver
 
 APP_URL = (os.environ.get("ATTEND_UPDATE_URL")
-           or "https://raw.githubusercontent.com/yamchaewoo/attendance-alert-app/main/version.json")
+           or "https://raw.githubusercontent.com/yamchaewoo/attendance-alert/release-pc/version.json")
 FROZEN = bool(getattr(sys, "frozen", False))
 EXE = sys.executable if FROZEN else None
 
