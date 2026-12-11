@@ -35,7 +35,8 @@ public class MainActivity extends Activity {
     static final int BLUE = 0xFF4F6BED, GREEN = 0xFF1F9D63, GRAY = 0xFF7A8195, RED = 0xFFD9473F;
 
     private EditText urlEdit, tokenEdit;
-    private Button toggleBtn;
+    private Button toggleBtn, updateBtn;
+    private boolean updating = false;
     private TextView stateText, logText;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable refresher = new Runnable() {
@@ -62,10 +63,24 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("PC 출결 프로그램 > 관리 > 문자·설정 > 업무폰 에 나오는 값을 넣으세요.");
+        sub.setText("판 " + AppUpdater.myName(this) + " · PC 출결 프로그램 > 관리 > 문자·설정 > 업무폰 의 QR을 카메라로 찍으세요.");
         sub.setTextColor(GRAY);
-        sub.setPadding(0, dp(4), 0, dp(16));
+        sub.setPadding(0, dp(4), 0, dp(12));
         root.addView(sub);
+
+        updateBtn = new Button(this);
+        updateBtn.setAllCaps(false);
+        updateBtn.setTextColor(Color.WHITE);
+        updateBtn.setTextSize(17);
+        GradientDrawable ug = new GradientDrawable();
+        ug.setColor(GREEN);
+        ug.setCornerRadius(dp(12));
+        updateBtn.setBackground(ug);
+        updateBtn.setVisibility(View.GONE);
+        updateBtn.setOnClickListener(v -> startUpdate());
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, dp(52));
+        ulp.bottomMargin = dp(10);
+        root.addView(updateBtn, ulp);
 
         urlEdit = field(root, "서버 주소", "http://192.168.0.10:5055", p.getString("url", ""), InputType.TYPE_TEXT_VARIATION_URI);
         tokenEdit = field(root, "연결 코드", "8자리", p.getString("token", ""),
@@ -180,6 +195,41 @@ public class MainActivity extends Activity {
         stateText.setText((on ? "● " : "○ ") + s);
         stateText.setTextColor(!on ? GRAY : s.startsWith("PC 연결됨") ? GREEN : s.equals("연결 중…") ? GRAY : RED);
         logText.setText(SmsService.logText());
+        if (AppUpdater.available(this)) {
+            updateBtn.setVisibility(View.VISIBLE);
+            String st = AppUpdater.status;
+            updateBtn.setText(updating && !st.isEmpty() ? st : "새 판 " + AppUpdater.latestName + " 업데이트");
+            updateBtn.setEnabled(!updating);
+        } else {
+            updateBtn.setVisibility(View.GONE);
+        }
+    }
+
+    // ---------- 앱 업데이트 ----------
+
+    private void startUpdate() {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("설치 허용이 필요해요 (처음 한 번)")
+                    .setMessage("다음 화면에서 '이 출처 허용'을 켜고, 뒤로 돌아와 [업데이트]를 다시 눌러 주세요.")
+                    .setPositiveButton("설정 열기", (d, w) -> startActivity(new Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))))
+                    .setNegativeButton("닫기", null)
+                    .show();
+            return;
+        }
+        updating = true;
+        refresh();
+        new Thread(() -> {
+            try {
+                AppUpdater.downloadAndInstall(this);
+            } catch (Exception e) {
+                AppUpdater.status = "";
+                SmsService.addLog("업데이트 받기 실패: " + e.getMessage());
+                ui.post(() -> toast("업데이트 받기 실패: " + e.getMessage()));
+            }
+            ui.postDelayed(() -> { updating = false; refresh(); }, 8000);
+        }).start();
     }
 
     // ---------- 시작 / 중지 ----------

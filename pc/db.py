@@ -6,8 +6,12 @@ import threading
 from datetime import datetime
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data")
+# 학생 명단·출결 기록·설정은 프로그램 폴더 밖(%APPDATA%\AttendanceAlert)에 둔다.
+# → exe 판과 파이썬 판이 같은 데이터를 쓰고, 프로그램을 바꿔 깔아도 데이터는 그대로.
+DATA_DIR = (os.environ.get("ATTEND_DATA_DIR")  # 시험용
+            or os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "AttendanceAlert"))
 DB_PATH = os.path.join(DATA_DIR, "attendance.db")
+OLD_DATA_DIR = os.path.join(BASE_DIR, "data")  # 예전(12/11까지) 파이썬 판 위치
 
 _lock = threading.Lock()
 
@@ -45,7 +49,26 @@ def connect():
     return con
 
 
+def _copy_old_data():
+    """예전 위치(pc\\data)에 데이터가 있고 새 위치엔 없으면 복사해 온다. 예전 것은 지우지 않음."""
+    import shutil
+    old_db = os.path.join(OLD_DATA_DIR, "attendance.db")
+    if os.environ.get("ATTEND_DATA_DIR") or os.path.exists(DB_PATH) or not os.path.exists(old_db) or OLD_DATA_DIR == DATA_DIR:
+        return
+    os.makedirs(DATA_DIR, exist_ok=True)
+    for name in os.listdir(OLD_DATA_DIR):
+        src = os.path.join(OLD_DATA_DIR, name)
+        if os.path.isfile(src):
+            shutil.copy2(src, os.path.join(DATA_DIR, name))
+    try:
+        with open(os.path.join(OLD_DATA_DIR, "이 폴더는 이제 안 씀.txt"), "w", encoding="utf-8") as f:
+            f.write(f"{now()} 데이터를 {DATA_DIR} 로 복사했어요. 이 폴더는 예전 백업이에요.\n")
+    except OSError:
+        pass
+
+
 def init():
+    _copy_old_data()
     with _lock, connect() as con:
         con.executescript(
             """

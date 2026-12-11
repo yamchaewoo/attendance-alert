@@ -165,10 +165,11 @@ public class SmsService extends Service {
                 }
             }
             try {
-                JSONObject req = new JSONObject().put("info", info);
+                JSONObject req = new JSONObject().put("info", info).put("ver", AppUpdater.myCode(this));
                 JSONObject res = post(base + "/api/phone/pull", token, req);
                 fails = 0;
                 netFails = 0;
+                checkAppVersion(res);
                 JSONArray msgs = res.optJSONArray("messages");
                 String note = res.optString("note", "");
                 setState(note.isEmpty() ? "PC 연결됨 · 오늘 보낸 문자 " + sentToday + "건" : "PC 연결됨 · " + note);
@@ -202,6 +203,30 @@ public class SmsService extends Service {
             } catch (InterruptedException ie) {
                 break;
             }
+        }
+    }
+
+    private int notifiedCode = 0;
+
+    /** PC가 더 새 앱을 갖고 있으면 알림 한 번 (누르면 앱 화면 → [업데이트]) */
+    private void checkAppVersion(JSONObject res) {
+        int code = res.optInt("app_version", 0);
+        if (code <= 0) return;
+        AppUpdater.latestCode = code;
+        AppUpdater.latestName = res.optString("app_name", "");
+        if (code > AppUpdater.myCode(this) && code != notifiedCode) {
+            notifiedCode = code;
+            addLog("새 판 " + AppUpdater.latestName + " 있음 - 앱에서 [업데이트]");
+            Intent open = new Intent(this, MainActivity.class);
+            PendingIntent pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE);
+            Notification n = new Notification.Builder(this, CHANNEL)
+                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                    .setContentTitle("출결 문자 새 판 " + AppUpdater.latestName)
+                    .setContentText("눌러서 업데이트해 주세요")
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .build();
+            getSystemService(NotificationManager.class).notify(2, n);
         }
     }
 

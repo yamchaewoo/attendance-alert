@@ -16,7 +16,7 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 FLAG = "--no-update"
-LOG = os.path.join(HERE, "data", "업데이트_기록.txt")
+LOG = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "AttendanceAlert", "업데이트_기록.txt")
 _NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -41,6 +41,8 @@ def _head():
 
 def run():
     """새 판을 받았으면 새 파일로 다시 띄우고 여기서 끝낸다. 아니면 그냥 돌아간다."""
+    if getattr(sys, "frozen", False):
+        return  # exe 판은 exe_update.py가 맡음
     if FLAG in sys.argv or os.environ.get("ATTEND_NO_UPDATE") == "1":
         return
     if not os.path.isdir(os.path.join(REPO, ".git")):

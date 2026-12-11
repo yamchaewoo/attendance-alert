@@ -57,3 +57,14 @@ if ($LASTEXITCODE) { throw 'apksigner 실패' }
 & "$bt\apksigner.bat" verify $apk
 if ($LASTEXITCODE) { throw '서명 확인 실패' }
 Write-Host "완료: $apk"
+
+# PC 출결 프로그램이 업무폰에 나눠 줄 수 있게 release 폴더에 판 번호와 같이 둔다 (깃에 올라감)
+[xml]$mf = Get-Content "$here\AndroidManifest.xml" -Raw -Encoding UTF8
+$ns = 'http://schemas.android.com/apk/res/android'
+$code = [int]$mf.manifest.GetAttribute('versionCode', $ns)
+$vname = $mf.manifest.GetAttribute('versionName', $ns)
+$rel = Join-Path $here 'release'
+New-Item -ItemType Directory -Force $rel | Out-Null
+Copy-Item $apk (Join-Path $rel 'attendsms.apk') -Force
+[IO.File]::WriteAllText((Join-Path $rel 'version.json'), "{`"code`": $code, `"name`": `"$vname`"}", (New-Object Text.UTF8Encoding $false))
+Write-Host "release 폴더에 판 $vname ($code) 넣음"

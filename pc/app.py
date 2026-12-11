@@ -8,9 +8,11 @@
 """
 import hmac
 import io
+import json
 import os
 import secrets
 import socket
+import sys
 import threading
 from datetime import datetime, timedelta
 
@@ -20,10 +22,18 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 import db
 import excel_io
 import sms
+import version as appver
 
-PORT = 5055
+PORT = int(os.environ.get("ATTEND_PORT") or 5055)  # 시험용으로 바꿀 수 있음
+FROZEN = bool(getattr(sys, "frozen", False))
+# 화면 파일 위치: exe면 exe가 풀어 둔 임시 폴더, 아니면 이 폴더
+RES = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+# 업무폰 앱 새 판(APK) 위치: exe면 exe 안, 아니면 저장소의 phone-app/release
+PHONE_RELEASE = (os.path.join(RES, "phone-release") if FROZEN
+                 else os.path.join(os.path.dirname(RES), "phone-app", "release"))
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder=os.path.join(RES, "templates"),
+            static_folder=os.path.join(RES, "static"))
 db.init()
 
 _key_path = os.path.join(db.DATA_DIR, "secret.key")
@@ -36,7 +46,9 @@ LOCAL_ADDRS = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
 
 
 def _version():
-    """관리 화면에 보여 줄 판 번호 (깃 커밋 날짜·앞 7자리)."""
+    """관리 화면에 보여 줄 판 번호. exe면 판 번호, 파이썬이면 깃 커밋 날짜·앞 7자리."""
+    if FROZEN:
+        return appver.VERSION
     import subprocess
     try:
         r = subprocess.run(["git", "-C", os.path.dirname(db.BASE_DIR), "log", "-1", "--format=%cd %h",
@@ -200,6 +212,18 @@ def _phone_auth():
     return bool(real) and hmac.compare_digest(token.strip().upper(), real)
 
 
+def _phone_app_version():
+    """PC가 들고 있는 업무폰 앱 최신 판 → 폰이 자기 판보다 높으면 업데이트를 띄움."""
+    try:
+        with open(os.path.join(PHONE_RELEASE, "version.json"), encoding="utf-8") as f:
+            v = json.load(f)
+        if os.path.exists(os.path.join(PHONE_RELEASE, "attendsms.apk")):
+            return {"app_version": int(v["code"]), "app_name": str(v["name"])}
+    except (OSError, ValueError, KeyError):
+        pass
+    return {}
+
+
 @app.route("/api/phone/<action>", methods=["GET", "POST"])
 def api_phone(action):
     if not _phone_auth():
@@ -210,10 +234,17 @@ def api_phone(action):
     if action == "ping":
         return jsonify(ok=True, academy=s["academy_name"], provider=s["sms_provider"])
     if action == "pull":
+        app_v = _phone_app_version()
         if s.get("sms_provider") != "phone":
-            return jsonify(ok=True, messages=[], note="지금 발송 방식이 업무폰이 아니에요")
+            return jsonify(ok=True, messages=[], note="지금 발송 방식이 업무폰이 아니에요", **app_v)
         msgs = db.outbox_claim(expire_minutes=int(s.get("phone_expire_minutes") or 30))
-        return jsonify(ok=True, messages=msgs)
+        return jsonify(ok=True, messages=msgs, **app_v)
+    if action == "app.apk":
+        apk = os.path.join(PHONE_RELEASE, "attendsms.apk")
+        if not os.path.exists(apk):
+            return jsonify(ok=False, message="PC에 앱 파일이 없어요"), 404
+        return send_file(apk, mimetype="application/vnd.android.package-archive",
+                         as_attachment=True, download_name="attendsms.apk")
     if action == "result":
         db.outbox_result(int(d["id"]), bool(d.get("ok")), str(d.get("detail", ""))[:200])
         return jsonify(ok=True)
@@ -402,6 +433,25 @@ def phone_setup():
     intent = f"intent://setup?{q}#Intent;scheme=attendsms;package=kr.academy.attendsms;end"
     return render_template("phone_setup.html", ok=True, url=url, token=real,
                            intent=intent, plain=f"attendsms://setup?{q}")
+
+
+@app.get("/api/admin/update")
+def api_update_state():
+    if (r := _need_admin()):
+        return r
+    import exe_update
+    return jsonify(ok=True, frozen=FROZEN, version=VERSION, **exe_update.state)
+
+
+@app.post("/api/admin/restart")
+def api_restart():
+    if (r := _need_admin()):
+        return r
+    import exe_update
+    if not (FROZEN and exe_update.state.get("ready")):
+        return jsonify(ok=False, message="받아 둔 새 판이 없어요")
+    exe_update.restart_now()
+    return jsonify(ok=True)
 
 
 @app.post("/api/admin/phone/new-token")

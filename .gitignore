@@ -6,3 +6,4 @@ __pycache__/
 *.pyc
 phone-app/*.idsig
 phone-app/*.zip
+pc/배포/

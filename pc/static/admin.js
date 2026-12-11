@@ -198,5 +198,22 @@ $('#phone-new-token').onclick = async () => {
 };
 setInterval(() => { if (!$('#tab-settings').classList.contains('hidden') && provider() === 'phone') loadPhone(); }, 5000);
 
+// ---- 프로그램 새 판 (exe) ----
+async function loadUpdate() {
+  const d = await api('/api/admin/update');
+  const box = $('#update-ready');
+  if (!d.ready) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  box.innerHTML = `새 판 ${esc(d.ready)} 받아 둠 <button type="button" class="small" id="restart-now">지금 다시 켜기</button>`;
+  box.title = d.notes || '';
+  $('#restart-now').onclick = async () => {
+    if (!confirm('프로그램을 껐다가 새 판으로 다시 켤까요? (몇 초 걸려요)')) return;
+    await postJSON('/api/admin/restart', {});
+    document.body.innerHTML = '<p style="padding:40px;font-size:18px">새 판으로 다시 켜는 중… 잠시 뒤 창이 다시 떠요.</p>';
+  };
+}
+loadUpdate();
+setInterval(loadUpdate, 10 * 60 * 1000);
+
 loadAttendance();
 setInterval(() => { if (!$('#tab-today').classList.contains('hidden')) loadAttendance(); }, 15000);

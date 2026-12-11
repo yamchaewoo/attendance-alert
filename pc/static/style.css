@@ -66,6 +66,7 @@ button { font: inherit; cursor: pointer; }
 .a-nav button.on { background: #e8ecfb; color: var(--blue); font-weight: 700; }
 .a-nav a { color: var(--muted); text-decoration: none; margin-left: 12px; }
 .grow { flex: 1; }
+.update-ready { background: #e3f5ec; color: var(--green); font-size: 13px; font-weight: 600; padding: 4px 6px 4px 10px; border-radius: 8px; margin-right: 8px; }
 .tab { padding: 20px; max-width: 1100px; margin: 0 auto; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 18px; }
