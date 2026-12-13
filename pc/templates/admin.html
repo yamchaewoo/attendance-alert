@@ -109,21 +109,7 @@
     <div class="prov-fields" data-for="phone">
       <div class="phone-box">
         <div class="phone-state" id="phone-state">업무폰 연결 확인 중…</div>
-        <div class="phone-pair">
-          <img id="phone-qr" alt="업무폰 연결 QR">
-          <div>
-            <p class="qr-help"><b>업무폰 카메라로 QR을 찍으세요.</b><br>
-              열리는 화면에서 [출결 문자 앱에 넣기]를 누르면 값이 들어가고 바로 시작해요.</p>
-            <div class="phone-conn">
-              <div><span class="muted">서버 주소</span><code id="phone-url"></code>
-                <button type="button" class="small" data-copy="phone-url">복사</button></div>
-              <div><span class="muted">연결 코드</span><code id="phone-token"></code>
-                <button type="button" class="small" data-copy="phone-token">복사</button>
-                <button type="button" id="phone-new-token" class="small">새로 만들기</button></div>
-            </div>
-          </div>
-        </div>
-        <p class="muted">업무폰과 이 PC는 같은 와이파이에 있어야 해요.</p>
+        <p class="muted">연결 QR은 아래 '폰·태블릿 연결'에 있어요.</p>
       </div>
       <label>이 시간(분)보다 오래 밀린 문자는 보내지 않기 <input name="phone_expire_minutes" type="number" min="1"></label>
     </div>
@@ -132,6 +118,29 @@
       <span id="set-msg" class="muted"></span>
     </div>
   </form>
+
+  <div class="panel">
+    <h3>폰·태블릿 연결 (출결 알림 앱)</h3>
+    <p class="muted">앱 하나로 <b>입퇴실 화면</b>(학생이 번호 누르는 키패드)과 <b>문자 보내기</b>(위에서 '업무폰'을 골랐을 때)를 할 수 있어요. 무엇을 할지는 앱에서 골라요.</p>
+    <div class="phone-box">
+      <div class="phone-state" id="kiosk-state"></div>
+      <div class="phone-pair">
+        <img id="phone-qr" alt="폰 연결 QR">
+        <div>
+          <p class="qr-help"><b>폰 카메라로 QR을 찍으세요.</b><br>
+            열리는 화면에서 [출결 알림 앱에 넣기]를 누르면 값이 들어가요. 앱이 없으면 그 화면에서 받을 수 있어요.</p>
+          <div class="phone-conn">
+            <div><span class="muted">서버 주소</span><code id="phone-url"></code>
+              <button type="button" class="small" data-copy="phone-url">복사</button></div>
+            <div><span class="muted">연결 코드</span><code id="phone-token"></code>
+              <button type="button" class="small" data-copy="phone-token">복사</button>
+              <button type="button" id="phone-new-token" class="small">새로 만들기</button></div>
+          </div>
+        </div>
+      </div>
+      <p class="muted">폰과 이 PC는 같은 와이파이에 있어야 하고, 이 프로그램이 켜져 있어야 해요.</p>
+    </div>
+  </div>
 
   <div class="panel">
     <h3>시험 문자 보내기</h3>

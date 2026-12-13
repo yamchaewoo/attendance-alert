@@ -24,7 +24,8 @@
 </main>
 
 <div class="k-overlay hidden" id="overlay"><div class="k-card" id="card"></div></div>
-<a class="k-admin" href="/admin">관리</a>
+{% if phone %}<a class="k-admin" id="app-settings" href="attendsms-app://settings">설정</a>
+{% else %}<a class="k-admin" href="/admin">관리</a>{% endif %}
 
 <script>
 const display = document.getElementById('display');

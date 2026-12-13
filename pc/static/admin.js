@@ -133,13 +133,13 @@ async function loadSettings() {
   savedProvider = d.settings.sms_provider;
   setMode(d.settings.outing_enabled, d.settings.checkout_enabled);
   showProvider();
+  loadPhone();
 }
 function provider() { return $('#set-form').querySelector('[name=sms_provider]:checked')?.value || 'test'; }
 function showProvider() {
   const p = provider();
   document.querySelectorAll('.prov').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
   document.querySelectorAll('.prov-fields').forEach(x => x.classList.toggle('hidden', x.dataset.for !== p));
-  if (p === 'phone') loadPhone();
 }
 $('#set-form').querySelectorAll('[name=sms_provider]').forEach(r => r.onchange = showProvider);
 $('#set-form').onsubmit = async e => {
@@ -178,6 +178,9 @@ async function loadPhone() {
   st.textContent = fresh ? `● 업무폰 연결됨 ${d.info ? '(' + d.info + ')' : ''}`
     : d.last_seen ? `○ 업무폰 연결 끊김 — 마지막 ${d.last_seen.slice(5, 16)}` : '○ 아직 업무폰이 연결된 적 없어요';
   if (d.pending) st.textContent += ` · 보낼 문자 ${d.pending}건 대기`;
+  const ks = $('#kiosk-state');
+  ks.className = 'phone-state ' + (d.kiosks.length ? 'ok' : 'off');
+  ks.textContent = d.kiosks.length ? `● 입퇴실 화면 ${d.kiosks.length}대 연결됨 (${d.kiosks.join(', ')})` : '○ 입퇴실 화면을 띄운 폰·태블릿이 없어요';
 }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
@@ -192,11 +195,11 @@ document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
   setTimeout(() => b.textContent = '복사', 1500);
 });
 $('#phone-new-token').onclick = async () => {
-  if (!confirm('연결 코드를 바꾸면 업무폰 앱에도 새 코드를 넣어야 해요. 바꿀까요?')) return;
+  if (!confirm('연결 코드를 바꾸면 연결해 둔 폰·태블릿 모두 QR을 다시 찍어야 해요. 바꿀까요?')) return;
   await postJSON('/api/admin/phone/new-token', {});
   loadPhone();
 };
-setInterval(() => { if (!$('#tab-settings').classList.contains('hidden') && provider() === 'phone') loadPhone(); }, 5000);
+setInterval(() => { if (!$('#tab-settings').classList.contains('hidden')) loadPhone(); }, 5000);
 
 // ---- 프로그램 새 판 (exe) ----
 async function loadUpdate() {

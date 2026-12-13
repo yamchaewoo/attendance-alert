@@ -221,7 +221,7 @@ public class SmsService extends Service {
             PendingIntent pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE);
             Notification n = new Notification.Builder(this, CHANNEL)
                     .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle("출결 문자 새 판 " + AppUpdater.latestName)
+                    .setContentTitle("출결 알림 앱 새 판 " + AppUpdater.latestName)
                     .setContentText("눌러서 업데이트해 주세요")
                     .setContentIntent(pi)
                     .setAutoCancel(true)

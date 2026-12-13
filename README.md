@@ -7,15 +7,14 @@
 | 무엇 | 브랜치 | 내려받기 |
 |---|---|---|
 | 데스크톱 입퇴실 프로그램 (Windows) | [release-pc](../../tree/release-pc) | [출결알림.exe](../../raw/release-pc/%EC%B6%9C%EA%B2%B0%EC%95%8C%EB%A6%BC.exe) |
-| 폰 문자전송 앱 (업무폰) | [release-sms-app](../../tree/release-sms-app) | [출결문자.apk](../../raw/release-sms-app/%EC%B6%9C%EA%B2%B0%EB%AC%B8%EC%9E%90.apk) |
-| 폰 입퇴실 앱 | [release-checkin-app](../../tree/release-checkin-app) | 준비 중 |
+| 폰 앱 (입퇴실 화면 + 문자 보내기) | [release-phone-app](../../tree/release-phone-app) | [출결알림.apk](../../raw/release-phone-app/%EC%B6%9C%EA%B2%B0%EC%95%8C%EB%A6%BC.apk) |
 
-새 판 올리기(만드는 사람용): `python release.py pc "바뀐 점"` / `python release.py sms-app` / `python release.py checkin-app`
+새 판 올리기(만드는 사람용): `python release.py pc "바뀐 점"` / `python release.py phone-app`
 
 ```
 attendance-alert/
 ├─ pc/          출결 프로그램 (출결 화면, 관리 화면, 학생 명단, 문자 대기열)
-└─ phone-app/   업무폰 앱 '출결 문자' — PC가 쌓은 문자를 가져가 자기 번호로 보내기만 함
+└─ phone-app/   폰 앱 '출결 알림' — 입퇴실 화면(키패드) + 문자 보내기, 기기마다 골라 켬
 ```
 
 ---
@@ -41,7 +40,7 @@ exe 판(`pc\make_exe.py`로 구움)은 `release-pc` 브랜치의 version.json을
 
 **PC 찾기**: UDP 5057번. 업무폰이 'ATTENDSMS_FIND'를 방송하면 'ATTENDSMS_HERE 5055'로 대답 → PC 주소가 바뀌어도 폰이 다시 찾아 붙음.
 
-출결·관리 화면은 이 PC에서만 열리고, 같은 와이파이의 다른 기기는 업무폰용 `/api/phone/`만 쓸 수 있다(연결 코드 필요).
+관리 화면은 이 PC에서만 열린다. 같은 와이파이의 다른 기기는 연결 코드가 있어야 `/api/phone/`과 폰용 출결 화면 `/phone-kiosk`를 쓸 수 있다.
 
 ### 학생 명단 엑셀
 
@@ -55,7 +54,7 @@ exe 판(`pc\make_exe.py`로 구움)은 `release-pc` 브랜치의 version.json을
 - `시험 모드`(기본): 실제로 보내지 않고 `%APPDATA%\AttendanceAlert\문자_시험기록.txt`에 남김
 - `알리고`: 알리고 가입 → 발신번호 등록 → API Key 발급 → **발송 서버 IP 등록** → 설정에 Key·아이디·발신번호 입력.
   (아직 실제 계정으로 시험 안 해 봄)
-- `업무폰`: 업무폰에 '출결 문자' 앱을 깔고, 설정 화면에 나오는 서버 주소·연결 코드를 넣고 [시작].
+- `업무폰`: 업무폰에 '출결 알림' 앱을 깔고, '폰·태블릿 연결'의 QR을 찍고 '문자 보내기'를 고름.
   - PC 프로그램이 문자를 대기열에 넣으면 폰이 3초마다 가져가 자기 번호로 보내고 결과를 알려 줌
   - 폰과 PC는 같은 와이파이. 처음 켤 때 Windows 방화벽 창이 뜨면 '허용'
   - 폰이 꺼져 있다가 늦게 붙으면, 설정한 시간(기본 30분)보다 오래된 문자는 안 보냄
@@ -73,7 +72,11 @@ exe 판(`pc\make_exe.py`로 구움)은 `release-pc` 브랜치의 version.json을
 
 ---
 
-## phone-app/ — 업무폰 앱 '출결 문자'
+## phone-app/ — 폰 앱 '출결 알림'
+
+- **입퇴실 화면** (KioskActivity): PC의 `/phone-kiosk`를 전체 화면으로 띄움. 화면은 PC 것이라 PC만 업데이트해도 바뀜.
+  PC가 꺼져 있으면 못 씀. [설정]으로 나가려면 PC 관리 비밀번호. 화면 고정(안드로이드 앱 고정) 켜고 끄기 가능
+- **문자 보내기** (SmsService): PC가 쌓은 문자를 3초마다 가져와 발송. 알리고를 쓰면 필요 없음
 
 `phone-app\build.ps1` 실행 → `phone-app\출결문자.apk` + `phone-app\release\`(PC 프로그램이 폰에 나눠 줄 새 판)
 (필요: JDK 17, Android SDK platform 34 + build-tools 34.0.0. Gradle 안 씀)

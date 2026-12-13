@@ -124,3 +124,47 @@ dialog::backdrop { background: rgba(20,26,45,.4); }
 .login-box h1 { margin: 0 0 6px; font-size: 22px; color: var(--blue); }
 .login-box a { color: var(--muted); font-size: 14px; text-decoration: none; text-align: center; }
 .login-box .hint { color: var(--muted); font-size: 12px; margin: 0; text-align: center; }
+
+/* ---------- 출결 화면: 폰 (세로로 좁음) ---------- */
+@media (max-width: 560px) {
+  .k-head { padding: 16px 20px 0; }
+  .k-academy { font-size: 22px; }
+  .k-clock { font-size: 15px; }
+  .k-main { gap: 14px; padding: 0 20px 34px; }
+  .k-guide { font-size: 17px; text-align: center; word-break: keep-all; }
+  .k-display { width: 100%; max-width: 400px; min-width: 0; height: 80px; font-size: 46px; }
+  .k-pad { width: 100%; max-width: 400px; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .k-pad button { height: min(92px, 13vh); }
+  .k-card { min-width: 0; width: calc(100vw - 32px); max-height: calc(100vh - 24px); overflow-y: auto; padding: 26px 18px; border-radius: 22px; word-break: keep-all; }
+  .k-card .big { font-size: 56px; }
+  .k-card .name { font-size: 34px; }
+  .k-card .msg { font-size: 21px; }
+  .k-card .picks { gap: 10px; margin: 18px 0 10px; }
+  .k-card .pick, .k-card .pick.act, .k-card .pick.yes, .k-card .pick.no { min-width: 0; flex: 1 1 40%; padding: 18px 10px; font-size: 25px; }
+  .k-card .pick.reason { min-width: 0; flex: 1 1 40%; font-size: 21px; padding: 14px 8px; }
+  .k-card .own input { flex: 1; min-width: 0; width: auto; font-size: 19px; }
+  .k-card .own .pick { flex: 0 0 auto; min-width: 72px; }
+  .k-card .cancel { padding: 10px 24px; }
+}
+/* 폰을 눕혔을 때 (높이가 낮음): 왼쪽에 번호, 오른쪽에 키패드 */
+@media (max-height: 520px) and (orientation: landscape) {
+  .k-head { padding: 10px 24px 0; }
+  .k-academy { font-size: 20px; }
+  .k-clock { font-size: 15px; }
+  .k-main { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto auto 1fr; gap: 10px 24px; align-items: center; justify-items: center; padding: 6px 24px 12px; min-height: 0; }
+  .k-guide { grid-area: 2 / 1; font-size: 16px; text-align: center; word-break: keep-all; }
+  .k-display { grid-area: 3 / 1; width: 100%; min-width: 0; height: 72px; font-size: 42px; }
+  .k-pad { grid-area: 1 / 2 / 5 / 3; width: 100%; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .k-pad button { height: 17vh; font-size: 28px; border-radius: 14px; }
+  .k-pad .sub, .k-pad .ok { font-size: 19px; }
+  .k-card { min-width: 0; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 12px); overflow-y: auto; padding: 14px 24px; border-radius: 20px; }
+  .k-card .big { font-size: 36px; }
+  .k-card .name { font-size: 28px; margin: 2px 0; }
+  .k-card .msg { font-size: 19px; }
+  .k-card .picks { gap: 8px; margin: 10px 0 6px; }
+  .k-card .pick, .k-card .pick.act, .k-card .pick.yes, .k-card .pick.no, .k-card .pick.reason { min-width: 110px; padding: 10px 14px; font-size: 20px; }
+  .k-card .pick.act span { display: inline; font-size: 22px; margin-right: 6px; }
+  .k-card .own input { font-size: 18px; padding: 8px 12px; }
+  .k-card .cancel { font-size: 16px; margin-top: 0; }
+  .k-admin { right: auto; left: 14px; }
+}

@@ -2,10 +2,12 @@
 
   /        : 학생이 고유번호를 누르는 출결 화면
   /admin   : 관리 화면 (학생 명단, 오늘 출결, 문자 설정)
-  /api/phone/* : 업무폰 앱이 같은 와이파이에서 문자를 가져가는 곳 (연결 코드 필요)
+  /api/phone/* : 폰 앱이 같은 와이파이에서 문자를 가져가는 곳 (연결 코드 필요)
+  /phone-kiosk : 폰 앱의 '입퇴실 화면' (연결 코드 필요). 이걸 연 기기는 /api/checkin 도 쓸 수 있다.
 
-출결·관리 화면은 이 PC에서만 열린다. 같은 와이파이의 다른 기기는 /api/phone/ 만 쓸 수 있다.
+관리 화면은 이 PC에서만 열린다.
 """
+import hashlib
 import hmac
 import io
 import json
@@ -14,6 +16,7 @@ import secrets
 import socket
 import sys
 import threading
+import time
 from datetime import datetime, timedelta
 
 from flask import (Flask, abort, jsonify, redirect, render_template, request,
@@ -67,12 +70,26 @@ def _inject_version():
     return {"version": VERSION}
 
 
+BOOT_ID = secrets.token_hex(4)  # 켤 때마다 바뀜 → 폰 입퇴실 화면이 새 판으로 다시 불러옴
+
+
+def _kiosk_key():
+    """입퇴실 화면을 연 기기의 표시. 연결 코드를 새로 만들면 예전 기기는 못 쓴다."""
+    token = db.get_settings().get("phone_token", "")
+    return hmac.new(app.secret_key.encode(), b"kiosk:" + token.encode(), hashlib.sha256).hexdigest()
+
+
 @app.before_request
 def only_local():
-    if request.path.startswith("/api/phone/") or request.path == "/phone-setup":
+    p = request.path
+    if p.startswith("/api/phone/") or p in ("/phone-setup", "/phone-setup/app.apk", "/phone-kiosk"):
+        return None  # 여기는 각자 연결 코드를 확인함
+    if request.remote_addr in LOCAL_ADDRS:
         return None
-    if request.remote_addr not in LOCAL_ADDRS:
-        abort(403)
+    if p in ("/api/checkin", "/static/style.css") and hmac.compare_digest(
+            str(session.get("kiosk", "")), _kiosk_key()):
+        return None
+    abort(403)
 
 
 def lan_ip():
@@ -91,7 +108,18 @@ def lan_ip():
 
 @app.route("/")
 def kiosk():
-    return render_template("kiosk.html", academy=db.get_settings()["academy_name"])
+    return render_template("kiosk.html", academy=db.get_settings()["academy_name"], phone=False)
+
+
+@app.get("/phone-kiosk")
+def phone_kiosk():
+    """폰 앱의 입퇴실 화면. 앱이 X-Token 머리글로 연결 코드를 보낸다."""
+    if not _phone_auth():
+        return "연결 코드가 맞지 않아요.", 401
+    session["kiosk"] = _kiosk_key()
+    r = app.make_response(render_template("kiosk.html", academy=db.get_settings()["academy_name"], phone=True))
+    r.headers["Cache-Control"] = "no-store"
+    return r
 
 
 def _mask(name):
@@ -224,15 +252,38 @@ def _phone_app_version():
     return {}
 
 
+_kiosks = {}      # 입퇴실 화면을 띄운 기기: 기기 번호 → (이름, 마지막으로 본 때)
+_pin_fails = []   # 폰에서 관리 비밀번호를 틀린 때 (1분에 5번까지)
+
+
+def _check_pin(pin):
+    """(맞음 여부, 안내). 입퇴실 화면에서 학생이 설정으로 나가지 못하게 앱이 물어본다."""
+    t = time.time()
+    _pin_fails[:] = [x for x in _pin_fails if t - x < 60]
+    if len(_pin_fails) >= 5:
+        return False, "여러 번 틀렸어요. 1분 뒤에 다시 해 주세요."
+    if hmac.compare_digest(str(pin).encode(), db.get_settings()["admin_pin"].encode()):
+        return True, ""
+    _pin_fails.append(t)
+    return False, "비밀번호가 맞지 않아요."
+
+
 @app.route("/api/phone/<action>", methods=["GET", "POST"])
 def api_phone(action):
     if not _phone_auth():
         return jsonify(ok=False, message="연결 코드가 맞지 않아요."), 401
     d = request.get_json(silent=True) or {}
-    db.phone_seen(str(d.get("info", ""))[:100])
+    if action in ("pull", "result"):  # 문자 보내는 폰만 '업무폰 연결됨'으로 침
+        db.phone_seen(str(d.get("info", ""))[:100])
     s = db.get_settings()
     if action == "ping":
         return jsonify(ok=True, academy=s["academy_name"], provider=s["sms_provider"])
+    if action == "kiosk":  # 입퇴실 화면이 10초마다: 살아 있음 알리기 + PC가 다시 켜졌는지·새 앱이 있는지
+        _kiosks[str(d.get("device", ""))[:40]] = (str(d.get("info", ""))[:100], time.time())
+        return jsonify(ok=True, boot=BOOT_ID, **_phone_app_version())
+    if action == "pin":
+        ok, msg = _check_pin(d.get("pin", ""))
+        return jsonify(ok=ok, message=msg)
     if action == "pull":
         app_v = _phone_app_version()
         if s.get("sms_provider") != "phone":
@@ -402,7 +453,8 @@ def api_phone_status():
         ago = int((datetime.now() - datetime.strptime(st["last_seen"], "%Y-%m-%d %H:%M:%S")).total_seconds())
     return jsonify(ok=True, url=f"http://{lan_ip()}:{PORT}", token=db.get_settings()["phone_token"],
                    last_seen=st.get("last_seen"), seconds_ago=ago, info=st.get("info", ""),
-                   pending=db.outbox_pending_count())
+                   pending=db.outbox_pending_count(),
+                   kiosks=[name or "기기" for name, seen in list(_kiosks.values()) if time.time() - seen < 30])
 
 
 def _phone_setup_url():
@@ -433,6 +485,20 @@ def phone_setup():
     intent = f"intent://setup?{q}#Intent;scheme=attendsms;package=kr.academy.attendsms;end"
     return render_template("phone_setup.html", ok=True, url=url, token=real,
                            intent=intent, plain=f"attendsms://setup?{q}")
+
+
+@app.get("/phone-setup/app.apk")
+def phone_setup_apk():
+    """QR 화면의 [앱 받기] — 앱이 아직 없는 폰용."""
+    real = db.get_settings().get("phone_token", "")
+    t = (request.args.get("t") or "").strip().upper()
+    apk = os.path.join(PHONE_RELEASE, "attendsms.apk")
+    if not real or not hmac.compare_digest(t.encode(), real.encode()):
+        abort(403)
+    if not os.path.exists(apk):
+        abort(404)
+    return send_file(apk, mimetype="application/vnd.android.package-archive",
+                     as_attachment=True, download_name="attendance.apk")
 
 
 @app.get("/api/admin/update")

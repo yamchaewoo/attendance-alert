@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="kr.academy.attendsms"
-    android:versionCode="4"
-    android:versionName="1.3">
+    android:versionCode="5"
+    android:versionName="1.4">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -18,10 +18,10 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <uses-feature android:name="android.hardware.telephony" android:required="true" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application
-        android:label="출결 문자"
+        android:label="출결 알림"
         android:icon="@android:drawable/sym_action_chat"
         android:usesCleartextTraffic="true"
         android:allowBackup="false">
@@ -43,6 +43,14 @@
                 <data android:scheme="attendsms" android:host="setup" />
             </intent-filter>
         </activity>
+
+        <!-- 입퇴실 화면 (학생이 번호 누르는 키패드) -->
+        <activity
+            android:name=".KioskActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".SmsService"

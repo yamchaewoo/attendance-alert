@@ -1,14 +1,13 @@
 """배포 브랜치에 새 판 올리기 (저장소 공개 → 링크만 주면 누구나 받음)
 
   python release.py pc "바뀐 점"     → release-pc 브랜치: 출결알림.exe (데스크톱 입퇴실 프로그램)
-  python release.py sms-app          → release-sms-app 브랜치: 출결문자.apk (폰 문자전송 앱)
-  python release.py checkin-app      → release-checkin-app 브랜치: 폰 입퇴실 앱 (아직 준비 중)
+  python release.py phone-app        → release-phone-app 브랜치: 출결알림.apk (폰 앱: 입퇴실 화면 + 문자 보내기)
 
 - 각 브랜치에는 늘 최신 파일 하나 + README (+ version.json)만 남는다. 올릴 때마다 새 역사로 강제 푸시해서
   옛 exe가 저장소에 쌓이지 않는다. 소스 코드는 main 브랜치.
 - pc: version.py 판 번호를 올리고 exe를 구워 올린다. 켜져 있는 출결알림.exe들은 release-pc의 version.json을
   보고 알아서 새 판을 받는다. (소스 저장소 main도 커밋·푸시할 것 — version.py가 바뀜)
-- sms-app: phone-app/build.ps1 로 먼저 구울 것. 업무폰은 PC 프로그램을 통해서도 자동으로 새 판을 받는다
+- phone-app: phone-app/build.ps1 로 먼저 구울 것. 폰은 PC 프로그램을 통해서도 자동으로 새 판을 받는다
   (exe 안에 APK가 들어가므로, 폰 앱을 고쳤으면 pc도 다시 올릴 것).
 """
 import hashlib
@@ -98,12 +97,13 @@ PC_README = """# 출결 알림 — 데스크톱 입퇴실 프로그램 (Windows)
 2. 오른쪽 아래 **관리** → 처음 비밀번호 `0000` (설정에서 꼭 바꾸기).
 3. 학생 명단: 관리 → 학생 명단 → 양식 내려받기 → 채워서 올리기 (또는 + 학생 추가).
 4. 문자: 관리 → 문자·설정 → 발송 방식 (시험 모드 / 알리고 / 업무폰).
-   업무폰은 [문자전송 앱](https://github.com/{repo}/tree/release-sms-app)을 깔고 설정창의 QR을 폰 카메라로 찍어 연결.
+5. 폰·태블릿에 입퇴실 화면을 띄우거나 업무폰으로 문자를 보내려면: [폰 앱](https://github.com/{repo}/tree/release-phone-app)을 깔고
+   문자·설정 → 폰·태블릿 연결의 QR을 폰 카메라로 찍기.
 
 ## 업데이트
 
 자동. 켜 두면 새 판을 받아 두고, 관리 화면 위 **[지금 다시 켜기]** 또는 다음에 켤 때 바뀝니다.
-업무폰 문자전송 앱도 이 프로그램이 새 판을 나눠 줍니다 (폰에서 [업데이트]).
+폰 앱도 이 프로그램이 새 판을 나눠 줍니다 (폰에서 [업데이트]).
 
 ## 데이터
 
@@ -141,67 +141,56 @@ def release_pc(notes):
     print("소스 저장소 main도 커밋·푸시하세요 (pc/version.py 바뀜)")
 
 
-# ---------------- 폰 문자전송 앱 ----------------
+# ---------------- 폰 앱 (입퇴실 화면 + 문자 보내기) ----------------
 
-SMS_README = """# 출결 문자 — 폰 문자전송 앱 (안드로이드)
+APP_README = """# 출결 알림 — 폰·태블릿 앱 (안드로이드 8 이상)
 
-PC 출결 프로그램이 보낼 문자를 학원 업무폰이 대신 보내 주는 앱. 업무폰 번호로 문자가 나갑니다.
+앱 하나에 기능이 두 개예요. 기기마다 필요한 것만 켜서 씁니다.
+
+- **입퇴실 화면**: 학생이 고유번호를 누르는 키패드. 학원 입구에 둔 폰·태블릿용.
+- **문자 보내기**: PC가 만든 출결 문자를 이 폰 번호로 발송. 발송 방식이 '업무폰'일 때만 필요 (알리고를 쓰면 필요 없음).
 
 ## 내려받기
 
-**[출결문자.apk 내려받기]({link})** — 판 {name}
+**[출결알림.apk 내려받기]({link})** — 판 {name}
 
 폰에서 위 링크를 눌러 받고 설치 (처음엔 '출처를 알 수 없는 앱 설치 허용'이 필요해요).
 
 ## 연결
 
-1. PC 출결 프로그램 → 관리 → 문자·설정 → 발송 방식 **업무폰** → 저장.
-2. 화면의 QR을 폰 카메라로 찍기 → '출결 문자' 앱이 열리며 연결.
-3. 문자 권한 허용. 허용 버튼이 막혀 있으면: 설정 → 애플리케이션 → 출결 문자 → 오른쪽 위 ⋮ → **제한된 설정 허용**.
-4. 앱의 '배터리 최적화 끄기'도 눌러 두기 (꺼지지 않게).
+[데스크톱 출결 프로그램](https://github.com/{repo}/tree/release-pc)이 켜져 있고, 폰과 PC가 같은 와이파이여야 해요.
+
+1. PC 출결 프로그램 → 관리 → 문자·설정 → **폰·태블릿 연결**의 QR을 폰 카메라로 찍기.
+2. [출결 알림 앱에 넣기] → 이 기기로 할 일 고르기 (입퇴실 화면만 / 문자 보내기만 / 둘 다).
+3. 문자 보내기를 골랐으면 문자 권한 허용. 막혀 있으면: 설정 → 애플리케이션 → 출결 알림 → 오른쪽 위 ⋮ → **제한된 설정 허용**.
+
+입퇴실 화면에서 설정으로 나가려면 구석의 **설정** → PC 관리 비밀번호.
 
 ## 업데이트
 
-1.3부터는 PC 프로그램이 새 판을 나눠 줍니다. 알림이 오면 앱에서 **[새 판 업데이트]** → 설치 창에서 [업데이트].
+PC 프로그램이 새 판을 나눠 줍니다. 앱 설정 화면에서 **[새 판 업데이트]** → 설치 창에서 [업데이트].
 """
 
 
-def release_sms_app():
+def release_phone_app():
     rel = os.path.join(ROOT, "phone-app", "release")
     v = json.load(open(os.path.join(rel, "version.json"), encoding="utf-8"))
     apk = os.path.join(rel, "attendsms.apk")
-    name = "출결문자.apk"
+    name = "출결알림.apk"
     data = open(apk, "rb").read()
     info = lambda sha: {"code": v["code"], "name": v["name"], "size": len(data),
                         "sha256": hashlib.sha256(data).hexdigest(), "url": raw(sha, name)}
-    publish("release-sms-app", {name: apk}, SMS_README.format(link=dl("release-sms-app", name), name=v["name"]),
-            f"문자전송 앱 {v['name']}", info)
-    print(f"\n배포 끝: https://github.com/{OWNER_REPO}/tree/release-sms-app")
-
-
-# ---------------- 폰 입퇴실 앱 ----------------
-
-CHECKIN_README = """# 출결 알림 — 폰 입퇴실 앱 (안드로이드)
-
-**준비 중이에요.** 학원 입구에 둔 폰·태블릿에서 학생이 고유번호를 누르는 입퇴실 화면 앱.
-나오면 이 브랜치에 앱 파일과 내려받기 링크가 올라와요.
-
-지금은 [데스크톱 입퇴실 프로그램](https://github.com/{repo}/tree/release-pc)을 쓰세요.
-"""
-
-
-def release_checkin_app():
-    publish("release-checkin-app", {}, CHECKIN_README.format(repo=OWNER_REPO), "폰 입퇴실 앱 자리 (준비 중)")
-    print(f"\n배포 끝: https://github.com/{OWNER_REPO}/tree/release-checkin-app")
+    publish("release-phone-app", {name: apk},
+            APP_README.format(link=dl("release-phone-app", name), name=v["name"], repo=OWNER_REPO),
+            f"폰 앱 {v['name']}", info)
+    print(f"\n배포 끝: https://github.com/{OWNER_REPO}/tree/release-phone-app")
 
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
     if what == "pc":
         release_pc(" ".join(sys.argv[2:]).strip())
-    elif what == "sms-app":
-        release_sms_app()
-    elif what == "checkin-app":
-        release_checkin_app()
+    elif what == "phone-app":
+        release_phone_app()
     else:
         sys.exit(__doc__)
